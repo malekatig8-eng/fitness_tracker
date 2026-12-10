@@ -1,6 +1,6 @@
 {
-    "name": "fitness_tracker",
-    "short_name": "fitness_tracker",
+    "name": "projet_fitness",
+    "short_name": "projet_fitness",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

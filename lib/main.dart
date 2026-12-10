@@ -2,6 +2,6 @@ import 'exercices.dart' as app;
 
 export 'exercices.dart' show MyApp;
 
-void main() {
-  app.main();
+Future<void> main() {
+  return app.main();
 }

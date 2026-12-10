@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'exercise_images.dart';
+import 'exercise_detail.dart';
+import 'forma_theme.dart';
 
 // Une classe simple (cours Chapitre 1, §4.9)
 class Exercise {
@@ -39,41 +40,25 @@ class BuildRoutinePage extends StatefulWidget {
 }
 
 class _BuildRoutinePageState extends State<BuildRoutinePage> {
-  // Couleurs de la maquette
-  final Color plum = const Color(0xFF7B2150);
-  final Color rose = const Color(0xFFB34A74);
-  final Color lightPink = const Color(0xFFF7ECF1);
-  final Color mediumPink = const Color(0xFFF3DCE6);
-
-  // Champ "Routine name" (cours §2.6)
-  final TextEditingController nameController =
-      TextEditingController(text: "My lower body day");
-
-  @override
-  void dispose() {
-    nameController.dispose();
-    super.dispose();
-  }
-
   // Choix proposés dans les listes déroulantes
-  List<String> setsOptions = ["1", "2", "3", "4", "5"];
-  List<String> repsOptions = ["6-8", "8-10", "10-12", "12-15"];
-  List<String> restOptions = ["30s", "60s", "90s", "120s"];
+  List<String> setsOptions = ['1', '2', '3', '4', '5'];
+  List<String> repsOptions = ['6-8', '8-10', '10-12', '12-15'];
+  List<String> restOptions = ['30s', '60s', '90s', '120s'];
 
-  // Les exercices de la routine
+  // Tous les exercices proposés. Rien n'est choisi au départ.
   List<Exercise> exercises = [
-    Exercise("Hip thrust", "3", "10-12", "90s", "20", true),
-    Exercise("Romanian deadlift", "3", "8-10", "90s", "", false),
-    Exercise("Goblet squat", "3", "10-12", "90s", "", false),
-    Exercise("Bulgarian split squat", "3", "8-10", "90s", "", false),
+    for (final info in exerciseCatalog)
+      Exercise(info.name, '3', '10-12', '90s', '', false),
   ];
+  List<bool> selected = List.filled(exerciseCatalog.length, false);
 
-  // Exercices qu'on pourra ajouter avec le bouton "Add exercises"
-  List<Exercise> extras = [
-    Exercise("Calf raise", "3", "12-15", "60s", "", false),
-    Exercise("Leg press", "3", "10-12", "90s", "", false),
-    Exercise("Walking lunge", "3", "8-10", "90s", "", false),
-  ];
+  int get selectedCount {
+    int count = 0;
+    for (final on in selected) {
+      if (on) count++;
+    }
+    return count;
+  }
 
   // Afficher un message en bas de l'écran (cours §3.5)
   void showMessage(String text) {
@@ -89,15 +74,19 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
     });
   }
 
-  // Ajouter un exercice à la liste
-  void addExercise() {
-    if (extras.isEmpty) {
-      showMessage("Plus d'exercices disponibles");
-      return;
-    }
+  // Choisir ou retirer un exercice de la routine
+  void toggleSelected(int index) {
     setState(() {
-      exercises.add(extras.removeAt(0));
+      selected[index] = !selected[index];
     });
+  }
+
+  // Demander le nom de la routine avant de l'enregistrer
+  Future<String?> askRoutineName() {
+    return showDialog<String>(
+      context: context,
+      builder: (context) => const RoutineNameDialog(confirmLabel: 'Save'),
+    );
   }
 
   // Liste déroulante réutilisable (Sets, Rep range, Rest)
@@ -106,16 +95,20 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
     String value,
     void Function(String?) onChanged,
   ) {
+    final forma = context.forma;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade400),
+        color: forma.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: forma.border),
       ),
       child: DropdownButton<String>(
         value: value,
-        underline: const SizedBox(), // cache le trait sous la liste
+        dropdownColor: forma.surface,
+        style: TextStyle(color: forma.text, fontSize: 14),
+        iconEnabledColor: forma.muted,
+        underline: const SizedBox(),
         onChanged: onChanged,
         items: options
             .map((o) => DropdownMenuItem<String>(value: o, child: Text(o)))
@@ -126,24 +119,29 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
 
   // Zone de détails (Sets, Rep range, Weight, Rest)
   Widget buildDetails(Exercise e) {
+    final forma = context.forma;
+    TextStyle labelStyle = TextStyle(
+      fontWeight: FontWeight.w700,
+      color: forma.text,
+      fontSize: 13,
+    );
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: lightPink,
-        borderRadius: BorderRadius.circular(12),
+        color: forma.chip,
+        borderRadius: BorderRadius.circular(16),
       ),
-      // Wrap = une Row qui passe à la ligne s'il n'y a plus de place
       child: Wrap(
         spacing: 16,
         runSpacing: 12,
         children: [
-          // Sets
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Sets", style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('Sets', style: labelStyle),
               const SizedBox(height: 4),
               buildDropdown(setsOptions, e.sets, (value) {
                 setState(() {
@@ -152,12 +150,10 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
               }),
             ],
           ),
-
-          // Rep range
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Rep range", style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('Rep range', style: labelStyle),
               const SizedBox(height: 4),
               buildDropdown(repsOptions, e.reps, (value) {
                 setState(() {
@@ -166,26 +162,23 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
               }),
             ],
           ),
-
-          // Weight (optional)
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Weight (optional)",
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('Weight (optional)', style: labelStyle),
               const SizedBox(height: 4),
               Row(
                 children: [
                   SizedBox(
-                    width: 70,
+                    width: 76,
                     child: TextFormField(
                       initialValue: e.weight,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
+                      style: TextStyle(color: forma.text),
+                      decoration: InputDecoration(
                         isDense: true,
                         filled: true,
-                        fillColor: Colors.white,
-                        border: OutlineInputBorder(),
+                        fillColor: forma.surface,
                       ),
                       onChanged: (value) {
                         e.weight = value;
@@ -193,17 +186,18 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Text("kg per dumbbell", style: TextStyle(fontSize: 11)),
+                  Text(
+                    'kg per dumbbell',
+                    style: TextStyle(fontSize: 11, color: forma.muted),
+                  ),
                 ],
               ),
             ],
           ),
-
-          // Rest
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Rest", style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('Rest', style: labelStyle),
               const SizedBox(height: 4),
               buildDropdown(restOptions, e.rest, (value) {
                 setState(() {
@@ -219,97 +213,121 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
 
   // Une ligne de la liste (+ ses détails si elle est ouverte)
   Widget buildItem(int index) {
+    final forma = context.forma;
     Exercise e = exercises[index];
+    final isOn = selected[index];
 
-    return Column(
-      children: [
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              // Poignée de déplacement (6 points)
-              const Icon(Icons.drag_indicator, color: Colors.grey),
-              const SizedBox(width: 8),
-
-              // Photo de l'exercice
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.asset(
-                  imageForExercise(e.name),
-                  width: 90,
-                  height: 70,
-                  fit: BoxFit.cover,
-                ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+            decoration: formaCard(context, radius: 16).copyWith(
+              border: Border.all(
+                color: isOn
+                    ? forma.primary
+                    : (context.formaDark ? forma.border : const Color(0xFFF0ECF8)),
+                width: isOn ? 1.6 : 1,
               ),
-              const SizedBox(width: 12),
-
-              // Nom + résumé : prennent tout l'espace restant
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      e.name,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: isOn ? 'Remove from routine' : 'Add to routine',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    toggleSelected(index);
+                  },
+                  icon: Icon(
+                    isOn ? Icons.check_circle : Icons.circle_outlined,
+                    color: isOn ? forma.primary : forma.muted,
+                  ),
+                ),
+                ExerciseImage(
+                  name: e.name,
+                  width: 72,
+                  height: 60,
+                  radius: 10,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      toggleSelected(index);
+                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          e.name,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: forma.text,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${e.sets} sets × ${e.reps} reps · Rest ${e.rest}',
+                          style: TextStyle(color: forma.muted, fontSize: 12),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text("${e.sets} sets × ${e.reps} reps · Rest ${e.rest}"),
-                  ],
+                  ),
                 ),
-              ),
-
-              // Flèche haut / bas
-              IconButton(
-                onPressed: () {
-                  toggle(index);
-                },
-                icon: Icon(
-                  e.expanded
-                      ? Icons.keyboard_arrow_up
-                      : Icons.keyboard_arrow_down,
+                IconButton(
+                  onPressed: () {
+                    toggle(index);
+                  },
+                  icon: Icon(
+                    e.expanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: forma.text,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-
-        // Les détails ne s'affichent que si expanded == true
-        if (e.expanded) buildDetails(e),
-      ],
+          if (e.expanded) ...[
+            const SizedBox(height: 8),
+            buildDetails(e),
+          ],
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final forma = context.forma;
+    final count = selectedCount;
+    final minutes = count * 9;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: forma.background,
       body: SafeArea(
         child: Column(
           children: [
-            // 1. Barre du haut : retour, titre, Cancel
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Row(
                 children: [
                   IconButton(
                     onPressed: () {
                       Navigator.pop(context);
                     },
-                    icon: Icon(Icons.arrow_back_ios, color: plum),
+                    icon: Icon(Icons.arrow_back_ios_new_rounded, color: forma.text, size: 20),
                   ),
                   Expanded(
-                    child: Center(
-                      child: Text(
-                        "Build a routine",
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: plum,
-                        ),
+                    child: Text(
+                      'Build a routine',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: forma.text,
                       ),
                     ),
                   ),
@@ -317,150 +335,208 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
                     onPressed: () {
                       Navigator.pop(context);
                     },
-                    child: Text(
-                      "Cancel",
-                      style: TextStyle(fontSize: 16, color: plum),
-                    ),
+                    child: const Text('Cancel'),
                   ),
+                  const FormaThemeButton(),
                 ],
               ),
             ),
-
-            // 2. Contenu défilant
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 children: [
-                  const SizedBox(height: 8),
-
-                  // Libellé + champ de saisie
-                  const Text(
-                    "Routine name",
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  Text(
+                    'Choose the exercises for this routine. You will name it when you save.',
+                    style: TextStyle(color: forma.muted, fontSize: 14, height: 1.35),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: nameController,
-                    style: const TextStyle(fontSize: 18),
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Ligne "4 exercises · About 35 min"
+                  const SizedBox(height: 14),
                   Row(
                     children: [
-                      const Icon(Icons.fitness_center, size: 18),
-                      const SizedBox(width: 8),
-                      Text(
-                        "${exercises.length} exercises · About ${exercises.length * 9} min",
+                      Expanded(
+                        child: _InfoTile(
+                          icon: Icons.timer_outlined,
+                          label: 'Duration',
+                          value: 'About $minutes min',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _InfoTile(
+                          icon: Icons.fitness_center,
+                          label: 'Exercises',
+                          value: '$count',
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-
-                  // La liste des exercices (une boucle for dans la liste)
-                  for (int i = 0; i < exercises.length; i++) buildItem(i),
-
-                  const Divider(height: 1),
-                  const SizedBox(height: 16),
-
-                  // Bouton "Add exercises"
-                  GestureDetector(
-                    onTap: () {
-                      addExercise();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration: BoxDecoration(
-                        color: mediumPink,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add, color: plum),
-                          const SizedBox(width: 8),
-                          Text(
-                            "Add exercises",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: plum,
-                            ),
-                          ),
-                        ],
-                      ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Exercises',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: forma.text,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
+                  for (int i = 0; i < exercises.length; i++) buildItem(i),
                 ],
               ),
             ),
-
-            // 3. Bouton "Save routine" (fixe en bas)
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    String name = nameController.text.trim();
-                    if (name.isEmpty) {
-                      name = "My routine";
-                    }
-
-                    String equipment = "";
-                    for (var e in exercises) {
-                      if (equipment.isEmpty) {
-                        equipment = e.name;
-                      } else {
-                        equipment = "$equipment · ${e.name}";
-                      }
-                    }
-                    if (equipment.isEmpty) {
-                      equipment = "No exercises";
-                    }
-
-                    List<Exercise> copy = [];
-                    for (var e in exercises) {
-                      copy.add(
-                        Exercise(e.name, e.sets, e.reps, e.rest, e.weight, false),
-                      );
-                    }
-
-                    Navigator.pop(
-                      context,
-                      RoutineData(
-                        name,
-                        "${exercises.length} exercises · About ${exercises.length * 9} min",
-                        equipment,
-                        "Saved routine",
-                        copy,
-                      ),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: FormaPrimaryButton(
+                label: 'Save routine',
+                onPressed: () async {
+                  List<Exercise> chosen = [];
+                  for (int i = 0; i < exercises.length; i++) {
+                    if (!selected[i]) continue;
+                    final e = exercises[i];
+                    chosen.add(
+                      Exercise(e.name, e.sets, e.reps, e.rest, e.weight, false),
                     );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: rose,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                  }
+                  if (chosen.isEmpty) {
+                    showMessage('Select at least one exercise');
+                    return;
+                  }
+
+                  final name = await askRoutineName();
+                  if (name == null) return;
+
+                  String equipment = '';
+                  for (var e in chosen) {
+                    if (equipment.isEmpty) {
+                      equipment = e.name;
+                    } else {
+                      equipment = '$equipment · ${e.name}';
+                    }
+                  }
+
+                  if (!context.mounted) return;
+                  Navigator.pop(
+                    context,
+                    RoutineData(
+                      name,
+                      '${chosen.length} exercises · About ${chosen.length * 9} min',
+                      equipment,
+                      'Saved routine',
+                      chosen,
                     ),
-                  ),
-                  child: const Text(
-                    "Save routine",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ),
+                  );
+                },
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _InfoTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final forma = context.forma;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: formaCard(context, radius: 16),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: forma.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: TextStyle(color: forma.muted, fontSize: 11)),
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: forma.text,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Le contrôleur vit avec la fenêtre, pour rester valide si le thème change.
+class RoutineNameDialog extends StatefulWidget {
+  final String confirmLabel;
+
+  const RoutineNameDialog({super.key, this.confirmLabel = 'Save'});
+
+  @override
+  State<RoutineNameDialog> createState() => _RoutineNameDialogState();
+}
+
+class _RoutineNameDialogState extends State<RoutineNameDialog> {
+  final TextEditingController controller = TextEditingController();
+  String? error;
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void submit() {
+    final name = controller.text.trim();
+    if (name.isEmpty) {
+      setState(() {
+        error = 'Enter a name';
+      });
+      return;
+    }
+    Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final forma = context.forma;
+    return AlertDialog(
+      backgroundColor: forma.surface,
+      title: Text(
+        'Name your routine',
+        style: TextStyle(color: forma.text, fontWeight: FontWeight.w800),
+      ),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        style: TextStyle(color: forma.text, fontSize: 16),
+        decoration: InputDecoration(
+          hintText: 'e.g. Leg Day',
+          errorText: error,
+        ),
+        onSubmitted: (_) => submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: submit,
+          child: Text(widget.confirmLabel),
+        ),
+      ],
     );
   }
 }

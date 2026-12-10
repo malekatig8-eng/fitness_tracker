@@ -1,4 +1,4 @@
-# fitness_tracker
+# projet_fitness
 
 A new Flutter project.
 

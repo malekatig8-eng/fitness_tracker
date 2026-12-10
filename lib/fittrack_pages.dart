@@ -1,18 +1,79 @@
 import 'package:flutter/material.dart';
 
-const Color plum = Color(0xFF7B2150);
-const Color rose = Color(0xFFB34A74);
-const Color lightPink = Color(0xFFF7ECF1);
-const Color mediumPink = Color(0xFFF3DCE6);
+import 'admin_page.dart';
+import 'app_nav.dart';
+import 'exercise_detail.dart';
+import 'exercise_images.dart';
+import 'forma_theme.dart';
+import 'session.dart';
+import 'today_pages.dart';
 
 // Pages de Malek (accueil, connexion, compte, tableau de bord).
 // Elles n'ont pas de main() : l'application est lancée depuis exercices.dart.
 
-void openAppPage(BuildContext context, String routeName) {
-  Navigator.pushNamedAndRemoveUntil(
-    context,
-    routeName,
-    (route) => route.isFirst,
+class _PhotoHeader extends StatelessWidget {
+  final double height;
+
+  const _PhotoHeader({required this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    final forma = context.forma;
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF241B3D), Color(0xFF6D4AFF), Color(0xFF120E1C)],
+              ),
+            ),
+          ),
+          Image.asset(
+            'assets/images/forma_hero.jpg',
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.28),
+                  Colors.transparent,
+                  forma.background.withValues(alpha: 0.55),
+                  forma.background,
+                ],
+                stops: const [0.0, 0.38, 0.78, 1],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _glassIconButton({
+  required IconData icon,
+  required VoidCallback onPressed,
+  String? tooltip,
+}) {
+  return Material(
+    color: Colors.black.withValues(alpha: 0.28),
+    shape: const CircleBorder(),
+    child: IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, color: Colors.white),
+    ),
   );
 }
 
@@ -25,131 +86,89 @@ class WelcomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final forma = context.forma;
+    final header = MediaQuery.sizeOf(context).height * 0.42;
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Logo
-              Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  color: plum,
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: const Icon(
-                  Icons.directions_run,
-                  color: Colors.white,
-                  size: 55,
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              // App name
-              const Text(
-                "FitTrack",
-                style: TextStyle(
-                  color: plum,
-                  fontSize: 38,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              const Text(
-                "Track. Improve. Achieve.",
-                style: TextStyle(
-                  color: rose,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              const Text(
-                "Your personal fitness companion",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF8A6A78),
-                  fontSize: 15,
-                ),
-              ),
-
-              const SizedBox(height: 50),
-
-              // Get Started
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const LoginPage(),
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: plum,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+      backgroundColor: forma.background,
+      body: Stack(
+        children: [
+          _PhotoHeader(height: header),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _glassIconButton(
+                      icon: context.formaDark
+                          ? Icons.light_mode_rounded
+                          : Icons.dark_mode_rounded,
+                      onPressed: formaTheme.requestToggle,
                     ),
                   ),
-                  child: const Text(
-                    "Get Started",
+                  SizedBox(height: header * 0.28),
+                  const FormaLogo(onPhoto: true, mark: 46),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Train. Track. Improve.',
                     style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                      color: Colors.white.withValues(alpha: 0.9),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              // Login
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const LoginPage(),
-                      ),
-                    );
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: plum,
-                    side: const BorderSide(
-                      color: plum,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: const Text(
-                    "Log In",
+                  const SizedBox(height: 72),
+                  Text(
+                    'Your personal\nfitness companion',
                     style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                      color: forma.text,
+                      fontSize: 30,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Strength, progress and consistency in one place.',
+                    style: TextStyle(color: forma.muted, fontSize: 15, height: 1.4),
+                  ),
+                  const SizedBox(height: 32),
+                  FormaPrimaryButton(
+                    label: 'Get Started',
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const CreateAccountPage(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: OutlinedButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const LoginPage(),
+                          ),
+                        );
+                      },
+                      child: const Text('Log In'),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -171,233 +190,161 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController passwordController = TextEditingController();
 
   bool obscurePassword = true;
+  String? error;
+
+  void _openHome() {
+    final email = emailController.text.trim().toLowerCase();
+    final password = passwordController.text;
+    if (email == 'admin@gmail.com' && password == 'admin') {
+      session.signOut();
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const AdminPage()),
+      );
+      return;
+    }
+    final message = session.signIn(email, password);
+    if (message != null) {
+      setState(() {
+        error = message;
+      });
+      return;
+    }
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const HomePage()),
+    );
+  }
+
+  void _goBack() {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    } else {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const WelcomePage(),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final forma = context.forma;
+    final header = MediaQuery.sizeOf(context).height * 0.34;
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 15),
-
-              // Back button
-              IconButton(
-                onPressed: () {
-                  if (Navigator.canPop(context)) {
-                    Navigator.pop(context);
-                  } else {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const WelcomePage(),
+      backgroundColor: forma.background,
+      body: Stack(
+        children: [
+          _PhotoHeader(height: header + 80),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      _glassIconButton(
+                        icon: Icons.arrow_back,
+                        onPressed: _goBack,
                       ),
-                    );
-                  }
-                },
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: plum,
-                  size: 28,
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              // Icon
-              Center(
-                child: Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: plum,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: const Icon(
-                    Icons.directions_run,
-                    color: Colors.white,
-                    size: 42,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              const Center(
-                child: Text(
-                  "Welcome Back!",
-                  style: TextStyle(
-                  color: plum,
-                  fontSize: 30,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              const Center(
-                child: Text(
-                  "Login to continue your fitness journey",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Color(0xFF8A6A78),
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 35),
-
-              // Email
-              const Text(
-                "Email",
-                style: TextStyle(
-                  color: plum,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              TextField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  hintText: "Enter your email",
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  filled: true,
-                  fillColor: lightPink,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Password
-              const Text(
-                "Password",
-                style: TextStyle(
-                  color: plum,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              TextField(
-                controller: passwordController,
-                obscureText: obscurePassword,
-                decoration: InputDecoration(
-                  hintText: "Enter your password",
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    onPressed: () {
-                      setState(() {
-                        obscurePassword = !obscurePassword;
-                      });
-                    },
-                    icon: Icon(
-                      obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                    ),
-                  ),
-                  filled: true,
-                  fillColor: lightPink,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              // Forgot password
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () {
-                    print("Forgot Password clicked");
-                  },
-                  child: const Text(
-                    "Forgot Password?",
-                    style: TextStyle(
-                      color: rose,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              // Login button
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const HomePage(),
+                      const Spacer(),
+                      _glassIconButton(
+                        icon: context.formaDark
+                            ? Icons.light_mode_rounded
+                            : Icons.dark_mode_rounded,
+                        onPressed: formaTheme.requestToggle,
                       ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: plum,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
+                    ],
                   ),
-                  child: const Text(
-                    "Login",
+                  const SizedBox(height: 18),
+                  const FormaLogo(onPhoto: true),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Train. Track. Improve.',
                     style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Create account
-              Center(
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const CreateAccountPage(),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    "Create Account",
-                    style: TextStyle(
-                      color: rose,
-                      fontSize: 15,
+                      color: Colors.white.withValues(alpha: 0.88),
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
+                  SizedBox(height: header * 0.42),
+                  Text(
+                    'Welcome back',
+                    style: TextStyle(
+                      color: forma.text,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Your fitness journey continues here.',
+                    style: TextStyle(color: forma.muted, fontSize: 15),
+                  ),
+                  const SizedBox(height: 22),
+                  TextField(
+                    controller: emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      hintText: 'Email',
+                      prefixIcon: Icon(Icons.mail_outline_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passwordController,
+                    obscureText: obscurePassword,
+                    decoration: InputDecoration(
+                      hintText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      suffixIcon: IconButton(
+                        onPressed: () {
+                          setState(() {
+                            obscurePassword = !obscurePassword;
+                          });
+                        },
+                        icon: Icon(
+                          obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (error != null) ...[
+                    Text(error!, style: TextStyle(color: forma.primary)),
+                    const SizedBox(height: 10),
+                  ],
+                  FormaPrimaryButton(
+                    label: 'Sign in',
+                    icon: Icons.arrow_forward_rounded,
+                    onPressed: _openHome,
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const CreateAccountPage(),
+                          ),
+                        );
+                      },
+                      child: const Text('Create an account'),
+                    ),
+                  ),
+                ],
               ),
-
-              const SizedBox(height: 20),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -418,158 +365,123 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
   final TextEditingController nameController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
-  final TextEditingController confirmPasswordController =
-      TextEditingController();
+  final TextEditingController confirmPasswordController = TextEditingController();
 
   bool obscurePassword = true;
   bool obscureConfirmPassword = true;
+  String? error;
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  void _createAccount() {
+    final message = session.signUp(
+      nameController.text,
+      emailController.text,
+      passwordController.text,
+      confirmPasswordController.text,
+    );
+    if (message != null) {
+      setState(() {
+        error = message;
+      });
+      return;
+    }
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const HomePage()),
+      (route) => false,
+    );
+  }
+
+  Widget _label(String text) {
+    return Text(
+      text,
+      style: TextStyle(
+        color: context.forma.text,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final forma = context.forma;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: forma.background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 15),
-
-              // Back
-              IconButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: plum,
-                  size: 28,
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              // Icon
-              Center(
-                child: Container(
-                  width: 75,
-                  height: 75,
-                  decoration: BoxDecoration(
-                    color: plum,
-                    borderRadius: BorderRadius.circular(22),
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    icon: Icon(Icons.arrow_back, color: forma.text),
                   ),
-                  child: const Icon(
-                    Icons.person_add_alt_1,
-                    color: Colors.white,
-                    size: 38,
-                  ),
-                ),
+                  const Spacer(),
+                  const FormaThemeButton(),
+                ],
               ),
-
-              const SizedBox(height: 25),
-
-              const Center(
-                child: Text(
-                  "Create Account",
-                  style: TextStyle(
-                  color: plum,
-                  fontSize: 30,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-
               const SizedBox(height: 8),
-
-              const Center(
-                child: Text(
-                  "Start your fitness journey today",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Color(0xFF8A6A78),
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              // Full Name
-              const Text(
-                "Full Name",
+              const FormaLogo(),
+              const SizedBox(height: 22),
+              Text(
+                'Create account',
                 style: TextStyle(
-                  color: plum,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  color: forma.text,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
                 ),
               ),
-
+              const SizedBox(height: 6),
+              Text(
+                'Start your fitness journey today',
+                style: TextStyle(color: forma.muted, fontSize: 15),
+              ),
+              const SizedBox(height: 24),
+              _label('Full name'),
               const SizedBox(height: 8),
-
               TextField(
                 controller: nameController,
-                decoration: InputDecoration(
-                  hintText: "Enter your name",
-                  prefixIcon: const Icon(Icons.person_outline),
-                  filled: true,
-                  fillColor: lightPink,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
-                  ),
+                decoration: const InputDecoration(
+                  hintText: 'Enter your name',
+                  prefixIcon: Icon(Icons.person_outline_rounded),
                 ),
               ),
-
-              const SizedBox(height: 18),
-
-              // Email
-              const Text(
-                "Email",
-                style: TextStyle(
-                  color: plum,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-
+              const SizedBox(height: 16),
+              _label('Email'),
               const SizedBox(height: 8),
-
               TextField(
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  hintText: "Enter your email",
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  filled: true,
-                  fillColor: lightPink,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
-                  ),
+                decoration: const InputDecoration(
+                  hintText: 'Enter your email',
+                  prefixIcon: Icon(Icons.mail_outline_rounded),
                 ),
               ),
-
-              const SizedBox(height: 18),
-
-              // Password
-              const Text(
-                "Password",
-                style: TextStyle(
-                  color: plum,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-
+              const SizedBox(height: 16),
+              _label('Password'),
               const SizedBox(height: 8),
-
               TextField(
                 controller: passwordController,
                 obscureText: obscurePassword,
                 decoration: InputDecoration(
-                  hintText: "Create a password",
-                  prefixIcon: const Icon(Icons.lock_outline),
+                  hintText: 'Create a password',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
                     onPressed: () {
                       setState(() {
@@ -578,107 +490,56 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                     },
                     icon: Icon(
                       obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                     ),
                   ),
-                  filled: true,
-                  fillColor: lightPink,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
-                  ),
                 ),
               ),
-
-              const SizedBox(height: 18),
-
-              // Confirm password
-              const Text(
-                "Confirm Password",
-                style: TextStyle(
-                  color: plum,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-
+              const SizedBox(height: 16),
+              _label('Confirm password'),
               const SizedBox(height: 8),
-
               TextField(
                 controller: confirmPasswordController,
                 obscureText: obscureConfirmPassword,
                 decoration: InputDecoration(
-                  hintText: "Confirm your password",
-                  prefixIcon: const Icon(Icons.lock_outline),
+                  hintText: 'Confirm your password',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
                     onPressed: () {
                       setState(() {
-                        obscureConfirmPassword =
-                            !obscureConfirmPassword;
+                        obscureConfirmPassword = !obscureConfirmPassword;
                       });
                     },
                     icon: Icon(
                       obscureConfirmPassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                    ),
-                  ),
-                  filled: true,
-                  fillColor: lightPink,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              // Create account button
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  onPressed: () {
-                    print("Create Account clicked");
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: plum,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                  child: const Text(
-                    "Create Account",
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                     ),
                   ),
                 ),
               ),
-
-              const SizedBox(height: 20),
-
-              // Login
+              const SizedBox(height: 28),
+              if (error != null) ...[
+                Text(error!, style: TextStyle(color: forma.primary)),
+                const SizedBox(height: 10),
+              ],
+              FormaPrimaryButton(
+                label: 'Create Account',
+                onPressed: _createAccount,
+              ),
+              const SizedBox(height: 8),
               Center(
                 child: TextButton(
                   onPressed: () {
-                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const LoginPage()),
+                    );
                   },
-                  child: const Text(
-                    "Already have an account? Login",
-                    style: TextStyle(
-                      color: rose,
-                      fontSize: 15,
-                    ),
-                  ),
+                  child: const Text('Already have an account? Login'),
                 ),
               ),
-
-              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -696,304 +557,480 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final forma = context.forma;
+
     return Scaffold(
-      backgroundColor: Colors.white,
-
-      // AppBar
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: plum,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          "FitTrack",
-          style: TextStyle(
-            color: plum,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const LoginPage(),
+      backgroundColor: forma.background,
+      body: Stack(
+        children: [
+          Positioned(
+            top: -90,
+            right: -70,
+            child: Container(
+              width: 240,
+              height: 240,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    forma.primary.withValues(alpha: context.formaDark ? 0.28 : 0.16),
+                    Colors.transparent,
+                  ],
                 ),
-                (route) => false,
-              );
-            },
-            child: const Text(
-              "Log out",
-              style: TextStyle(
-                color: plum,
-                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-        ],
-      ),
-
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Greeting
-            const Text(
-              "Good morning, Malek 👋",
-              style: TextStyle(
-                color: plum,
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 5),
-
-            const Text(
-              "Ready for your next workout?",
-              style: TextStyle(
-                color: Colors.grey,
-                fontSize: 15,
-              ),
-            ),
-
-            const SizedBox(height: 25),
-
-            // Today's activity
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: plum,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Today's Activity",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Icon(
-                        Icons.directions_run,
-                        color: Colors.white,
-                        size: 30,
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  const Row(
-                    mainAxisAlignment:
-                        MainAxisAlignment.spaceBetween,
-                    children: [
-                      _StatItem(
-                        value: "0",
-                        label: "Calories",
-                      ),
-                      _StatItem(
-                        value: "0",
-                        label: "Minutes",
-                      ),
-                      _StatItem(
-                        value: "0",
-                        label: "Steps",
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 25),
-
-            // Quick actions
-            const Text(
-              "Quick Actions",
-              style: TextStyle(
-                color: plum,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            Row(
+          SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
-                Expanded(
-                  child: _ActionCard(
-                    icon: Icons.add_circle_outline,
-                    title: "Add Activity",
-                    onTap: () {
-                      print("Add Activity");
-                    },
-                  ),
-                ),
-
-                const SizedBox(width: 15),
-
-                Expanded(
-                  child: _ActionCard(
-                    icon: Icons.history,
-                    title: "History",
-                    onTap: () {
-                      print("History");
-                    },
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 15),
-
-            Row(
-              children: [
-                Expanded(
-                  child: _ActionCard(
-                    icon: Icons.flag_outlined,
-                    title: "Goals",
-                    onTap: () {
-                      print("Goals");
-                    },
-                  ),
-                ),
-
-                const SizedBox(width: 15),
-
-                Expanded(
-                  child: _ActionCard(
-                    icon: Icons.person_outline,
-                    title: "Profile",
-                    onTap: () {
-                      print("Profile");
-                    },
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 30),
-
-            // Motivation
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: mediumPink,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.emoji_events_outlined,
-                    color: plum,
-                    size: 40,
-                  ),
-
-                  SizedBox(width: 15),
-
-                  Expanded(
-                    child: Text(
-                      "Every workout counts. Keep moving and reach your goals!",
-                      style: TextStyle(
-                        color: plum,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Good morning,',
+                            style: TextStyle(color: forma.muted, fontSize: 15),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${session.name} 👋',
+                            style: TextStyle(
+                              color: forma.text,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const FormaThemeButton(),
+                    TextButton(
+                      onPressed: () {
+                        session.signOut();
+                        Navigator.pushAndRemoveUntil(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const LoginPage(),
+                          ),
+                          (route) => false,
+                        );
+                      },
+                      child: const Text('Log out'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Ready for your next workout?',
+                  style: TextStyle(color: forma.muted, fontSize: 15),
+                ),
+                const SizedBox(height: 20),
+                ListenableBuilder(
+                  listenable: activityLog,
+                  builder: (context, _) {
+                    return Row(
+                      children: [
+                        _StatCard(
+                          icon: Icons.local_fire_department_outlined,
+                          value: '${activityLog.calories}',
+                          unit: 'kcal',
+                          label: 'Calories',
+                        ),
+                        const SizedBox(width: 10),
+                        _StatCard(
+                          icon: Icons.timer_outlined,
+                          value: '${activityLog.minutes}',
+                          unit: 'min',
+                          label: 'Workout time',
+                        ),
+                        const SizedBox(width: 10),
+                        _StatCard(
+                          icon: Icons.directions_walk_rounded,
+                          value: '${activityLog.steps}',
+                          unit: '',
+                          label: 'Steps',
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 26),
+                _SectionTitle(
+                  title: 'Your workout',
+                  action: 'See all',
+                  onAction: () => openAppPage(context, '/routines'),
+                ),
+                const SizedBox(height: 12),
+                _NextWorkoutCard(
+                  onStart: () => openAppPage(context, '/routines'),
+                ),
+                const SizedBox(height: 26),
+                _SectionTitle(
+                  title: 'Popular exercises',
+                  action: 'See all',
+                  onAction: () => openAppPage(context, '/exercises'),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 168,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: const [
+                      _PopularExercise(
+                        name: 'Hip thrust',
+                        detail: 'Glutes · Hamstrings',
+                      ),
+                      _PopularExercise(
+                        name: 'Romanian deadlift',
+                        detail: 'Hamstrings · Glutes',
+                      ),
+                      _PopularExercise(
+                        name: 'Goblet squat',
+                        detail: 'Quads · Glutes',
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 26),
+                Text(
+                  'Quick actions',
+                  style: TextStyle(
+                    color: forma.text,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ActionCard(
+                        icon: Icons.add_circle_outline,
+                        title: 'Add Activity',
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AddActivityPage(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ActionCard(
+                        icon: Icons.history,
+                        title: 'History',
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const HistoryPage(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ActionCard(
+                        icon: Icons.flag_outlined,
+                        title: 'Goals',
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const GoalsPage(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ActionCard(
+                        icon: Icons.person_outline,
+                        title: 'Profile',
+                        onTap: () {
+                          openAppPage(context, '/profile');
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: formaCard(context),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.emoji_events_outlined,
+                        color: forma.primary,
+                        size: 32,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          'Every workout counts. Keep moving and reach your goals!',
+                          style: TextStyle(
+                            color: forma.text,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 0,
-        selectedItemColor: plum,
-        onTap: (index) {
-          if (index == 1) {
-            openAppPage(context, '/routines');
-          }
-          if (index == 2) {
-            openAppPage(context, '/exercises');
-          }
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.calendar_today),
-            label: "Today",
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.layers),
-            label: "Routines",
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.fitness_center),
-            label: "Exercises",
           ),
         ],
+      ),
+      bottomNavigationBar: FormaBottomNav(
+        currentIndex: 0,
+        onTap: (index) => openMainTab(context, index, 0),
       ),
     );
   }
 }
 
-// ============================================================
-// STAT ITEM
-// ============================================================
+class _SectionTitle extends StatelessWidget {
+  final String title;
+  final String action;
+  final VoidCallback onAction;
 
-class _StatItem extends StatelessWidget {
-  final String value;
-  final String label;
-
-  const _StatItem({
-    required this.value,
-    required this.label,
+  const _SectionTitle({
+    required this.title,
+    required this.action,
+    required this.onAction,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final forma = context.forma;
+    return Row(
       children: [
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              color: forma.text,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
-
-        const SizedBox(height: 5),
-
-        Text(
-          label,
-          style: const TextStyle(
-            color: mediumPink,
-            fontSize: 13,
-          ),
-        ),
+        TextButton(onPressed: onAction, child: Text(action)),
       ],
     );
   }
 }
 
-// ============================================================
-// ACTION CARD
-// ============================================================
+class _StatCard extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final String unit;
+  final String label;
+
+  const _StatCard({
+    required this.icon,
+    required this.value,
+    required this.unit,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final forma = context.forma;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        decoration: BoxDecoration(
+          gradient: forma.primaryGradient,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: Colors.white, size: 18),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              unit.isEmpty ? ' ' : unit,
+              style: TextStyle(
+                color: unit.isEmpty
+                    ? Colors.transparent
+                    : Colors.white.withValues(alpha: 0.8),
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.9),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NextWorkoutCard extends StatelessWidget {
+  final VoidCallback onStart;
+
+  const _NextWorkoutCard({required this.onStart});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: SizedBox(
+        height: 188,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'assets/images/forma_strength.jpg',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              errorBuilder: (context, error, stackTrace) {
+                return Image.asset(
+                  'assets/images/hip_thrust.jpg',
+                  fit: BoxFit.cover,
+                );
+              },
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xCC120E1C)],
+                  stops: [0.35, 1],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  const Text(
+                    'Lower body focus',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '45 min',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FormaPrimaryButton(
+                      label: 'Start workout',
+                      icon: Icons.play_arrow_rounded,
+                      expand: false,
+                      onPressed: onStart,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PopularExercise extends StatelessWidget {
+  final String name;
+  final String detail;
+
+  const _PopularExercise({required this.name, required this.detail});
+
+  @override
+  Widget build(BuildContext context) {
+    final forma = context.forma;
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: InkWell(
+        onTap: () => openExercisePage(context, name),
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          width: 132,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.asset(
+                  imageForExercise(name),
+                  width: 132,
+                  height: 96,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: forma.text,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                detail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: forma.muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _ActionCard extends StatelessWidget {
   final IconData icon;
@@ -1008,42 +1045,30 @@ class _ActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 120,
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              color: plum,
-              size: 32,
-            ),
-
-            const SizedBox(height: 10),
-
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: plum,
-                fontWeight: FontWeight.w600,
+    final forma = context.forma;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Ink(
+          height: 112,
+          decoration: formaCard(context),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: forma.primary, size: 28),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: forma.text,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

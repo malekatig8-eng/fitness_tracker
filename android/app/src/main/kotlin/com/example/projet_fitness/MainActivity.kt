@@ -1,4 +1,4 @@
-package com.example.fitness_tracker
+package com.example.projet_fitness
 
 import io.flutter.embedding.android.FlutterActivity
 

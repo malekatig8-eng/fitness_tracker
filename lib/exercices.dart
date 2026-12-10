@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 
-import 'exercise_images.dart';
+import 'app_nav.dart';
+import 'exercise_detail.dart';
 import 'fittrack_pages.dart';
+import 'forma_theme.dart';
 import 'routines.dart';
+import 'today_pages.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await formaTheme.load();
   runApp(const MyApp());
 }
 
@@ -22,18 +27,57 @@ class AppScrollBehavior extends MaterialScrollBehavior {
   }
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  @override
+  void initState() {
+    super.initState();
+    addExercisesToRoutine = chooseRoutineForExercises;
+    formaTheme.addListener(_onTheme);
+  }
+
+  void _onTheme() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    formaTheme.removeListener(_onTheme);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       scrollBehavior: const AppScrollBehavior(),
+      title: 'fitrack',
+      theme: FormaThemes.light,
+      darkTheme: FormaThemes.dark,
+      themeMode: formaTheme.mode,
+      themeAnimationStyle: AnimationStyle.noAnimation,
       home: const WelcomePage(),
       routes: {
+        '/login': (context) => const LoginPage(),
         '/home': (context) => const HomePage(),
         '/routines': (context) => const RoutinesPage(),
         '/exercises': (context) => const ExercisesPage(),
+        '/profile': (context) => ProfilePage(
+              onLogout: () {
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const LoginPage(),
+                  ),
+                  (route) => false,
+                );
+              },
+            ),
       },
     );
   }
@@ -44,9 +88,16 @@ class Exercise {
   String name;
   String muscles;
   String equipment;
+  String description;
   bool selected;
 
-  Exercise(this.name, this.muscles, this.equipment, this.selected);
+  Exercise(
+    this.name,
+    this.muscles,
+    this.equipment,
+    this.description,
+    this.selected,
+  );
 }
 
 // Widget réutilisable pour les boutons "Muscle" et "Equipment"
@@ -58,25 +109,26 @@ class FilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final forma = context.forma;
+    final background = active ? forma.primary : forma.surface;
+    final foreground = active ? Colors.white : forma.text;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: active ? const Color(0xFF7B2150) : const Color(0xFFF3DCE6),
+        color: background,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: active ? forma.primary : forma.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: TextStyle(color: active ? Colors.white : Colors.black),
+            style: TextStyle(color: foreground, fontWeight: FontWeight.w600),
           ),
           const SizedBox(width: 4),
-          Icon(
-            Icons.keyboard_arrow_down,
-            size: 20,
-            color: active ? Colors.white : Colors.black,
-          ),
+          Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: foreground),
         ],
       ),
     );
@@ -91,10 +143,9 @@ class ExercisesPage extends StatefulWidget {
 }
 
 class _ExercisesPageState extends State<ExercisesPage> {
-  final Color plum = const Color(0xFF7B2150);
   final TextEditingController searchController = TextEditingController();
-  String muscleFilter = "All";
-  String equipmentFilter = "All";
+  String muscleFilter = 'All';
+  String equipmentFilter = 'All';
 
   @override
   void dispose() {
@@ -103,15 +154,14 @@ class _ExercisesPageState extends State<ExercisesPage> {
   }
 
   List<Exercise> exercises = [
-    Exercise("Hip thrust", "Glutes · Hamstrings", "Barbell · Dumbbells · Bench", true),
-    Exercise("Romanian deadlift", "Hamstrings · Glutes", "Dumbbells · Barbell", true),
-    Exercise("Goblet squat", "Quads · Glutes", "Dumbbell · Kettlebell", false),
-    Exercise("Lat pulldown", "Back · Biceps", "Cable machine", false),
-    Exercise("Shoulder press", "Shoulders · Triceps", "Dumbbells", false),
-    Exercise("Bulgarian split squat", "Quads · Glutes", "Dumbbells · Bench", false),
-    Exercise("Walking lunge", "Quads · Glutes", "Dumbbells", false),
-    Exercise("Leg press", "Quads · Glutes", "Leg press", false),
-    Exercise("Calf raise", "Calves", "Dumbbells", false),
+    for (final info in exerciseCatalog)
+      Exercise(
+        info.name,
+        info.muscles,
+        info.equipment,
+        info.description,
+        info.name == 'Hip thrust' || info.name == 'Romanian deadlift',
+      ),
   ];
 
   // Compte les exercices sélectionnés
@@ -134,13 +184,13 @@ class _ExercisesPageState extends State<ExercisesPage> {
 
   // Les choix du menu, lus dans la liste des exercices
   List<String> choices(bool muscles) {
-    List<String> options = ["All"];
+    List<String> options = ['All'];
     for (var e in exercises) {
       String text = muscles ? e.muscles : e.equipment;
-      List<String> parts = text.split(" · ");
+      List<String> parts = text.split(' · ');
       for (var part in parts) {
-        if (part == "Dumbbell") {
-          part = "Dumbbells";
+        if (part == 'Dumbbell') {
+          part = 'Dumbbells';
         }
         if (!options.contains(part)) {
           options.add(part);
@@ -152,19 +202,19 @@ class _ExercisesPageState extends State<ExercisesPage> {
 
   bool matchesSearch(Exercise e) {
     String query = searchController.text.trim().toLowerCase();
-    if (query == "") {
+    if (query == '') {
       return true;
     }
-    String text = "${e.name} ${e.muscles} ${e.equipment}".toLowerCase();
+    String text = '${e.name} ${e.muscles} ${e.equipment} ${e.description}'.toLowerCase();
     return text.contains(query);
   }
 
   bool matchesChoice(String value, String filter) {
-    if (filter == "All") {
+    if (filter == 'All') {
       return true;
     }
-    if (filter == "Dumbbells") {
-      return value.toLowerCase().contains("dumbbell");
+    if (filter == 'Dumbbells') {
+      return value.toLowerCase().contains('dumbbell');
     }
     return value.toLowerCase().contains(filter.toLowerCase());
   }
@@ -193,7 +243,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
     List<String> options,
     void Function(String) onSelected,
   ) {
-    String label = selected == "All" ? title : selected;
+    String label = selected == 'All' ? title : selected;
 
     return PopupMenuButton<String>(
       onSelected: (value) {
@@ -209,110 +259,122 @@ class _ExercisesPageState extends State<ExercisesPage> {
           );
         }).toList();
       },
-      child: FilterButton(label: label, active: selected != "All"),
+      child: FilterButton(label: label, active: selected != 'All'),
     );
   }
 
   // Une ligne de la liste
   Widget buildItem(Exercise e) {
+    final forma = context.forma;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          // Photo de l'exercice
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.asset(
-              imageForExercise(e.name),
-              width: 110,
-              height: 80,
-              fit: BoxFit.cover,
-            ),
-          ),
-          const SizedBox(width: 12),
-
-          
-
-          // Textes : prennent tout l'espace restant
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  e.name,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                Text(e.muscles),
-                const SizedBox(height: 4),
-                Row(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: formaCard(context),
+        child: Row(
+          children: [
+            Expanded(
+              child: GestureDetector(
+                onTap: () => openExercisePage(context, e.name),
+                child: Row(
                   children: [
-                    const Icon(Icons.fitness_center, size: 16),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(e.equipment)),
+                    ExerciseImage(
+                      name: e.name,
+                      width: 84,
+                      height: 72,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            e.name,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: forma.text,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(e.muscles, style: TextStyle(color: forma.muted, fontSize: 13)),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Icon(Icons.fitness_center, size: 14, color: forma.muted),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  e.equipment,
+                                  style: TextStyle(color: forma.muted, fontSize: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-
-          // Bouton + (devient ✓ quand sélectionné)
-          IconButton(
-            onPressed: () {
-              toggle(e);
-            },
-            icon: Icon(
-              e.selected ? Icons.check_circle : Icons.add_circle_outline,
-              color: plum,
-              size: 36,
+            IconButton(
+              onPressed: () {
+                toggle(e);
+              },
+              icon: Icon(
+                e.selected ? Icons.check_circle : Icons.add_circle_outline,
+                color: forma.primary,
+                size: 30,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final forma = context.forma;
     List<Exercise> shown = visibleExercises();
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: forma.background,
       body: SafeArea(
         child: Column(
           children: [
-            // 1. Titre + coeur
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 12, 8, 4),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    "Exercises",
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: plum,
+                  Expanded(
+                    child: Text(
+                      'Exercises',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: forma.text,
+                      ),
                     ),
                   ),
-                  Icon(Icons.favorite_border, color: plum, size: 30),
+                  const FormaThemeButton(),
                 ],
               ),
             ),
-
-            // 2. Barre de recherche
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
                 controller: searchController,
                 onChanged: (value) {
                   setState(() {});
                 },
                 decoration: InputDecoration(
-                  hintText: "Search exercises",
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: searchController.text == ""
+                  hintText: 'Search for an exercise...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: searchController.text == ''
                       ? null
                       : IconButton(
                           onPressed: () {
@@ -321,41 +383,42 @@ class _ExercisesPageState extends State<ExercisesPage> {
                           },
                           icon: const Icon(Icons.close),
                         ),
-                  filled: true,
-                  fillColor: const Color(0xFFF7ECF1),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      buildFilter('Muscles', muscleFilter, choices(true), (value) {
+                        muscleFilter = value;
+                      }),
+                      const SizedBox(width: 12),
+                      buildFilter(
+                        'Equipment',
+                        equipmentFilter,
+                        choices(false),
+                        (value) {
+                          equipmentFilter = value;
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-
-            // 3. Filtres
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  buildFilter("Muscle", muscleFilter, choices(true), (value) {
-                    muscleFilter = value;
-                  }),
-                  const SizedBox(width: 12),
-                  buildFilter(
-                    "Equipment",
-                    equipmentFilter,
-                    choices(false),
-                    (value) {
-                      equipmentFilter = value;
-                    },
-                  ),
-                ],
-              ),
-            ),
-
-            // 4. Liste (Expanded obligatoire dans une Column)
             Expanded(
               child: shown.isEmpty
-                  ? const Center(child: Text("No exercises found"))
+                  ? Center(
+                      child: Text(
+                        'No exercises found',
+                        style: TextStyle(color: forma.muted),
+                      ),
+                    )
                   : ListView.builder(
                       itemCount: shown.length,
                       itemBuilder: (context, index) {
@@ -363,29 +426,33 @@ class _ExercisesPageState extends State<ExercisesPage> {
                       },
                     ),
             ),
-
-            // 5. Barre "2 selected" + bouton
             Container(
-              padding: const EdgeInsets.all(16),
-              color: const Color(0xFFF7ECF1),
+              padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+              decoration: BoxDecoration(
+                color: forma.background,
+                border: Border(top: BorderSide(color: forma.border)),
+              ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    "${countSelected()} selected",
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  ElevatedButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text("Ajouté à la routine")),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: plum,
-                      foregroundColor: Colors.white,
+                    '${countSelected()} selected',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: forma.text,
                     ),
-                    child: const Text("Add to routine"),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FormaPrimaryButton(
+                      label: 'Add to routine',
+                      onPressed: () {
+                        final names = <String>[];
+                        for (final exercise in exercises) {
+                          if (exercise.selected) names.add(exercise.name);
+                        }
+                        chooseRoutineForExercises(context, names);
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -393,24 +460,9 @@ class _ExercisesPageState extends State<ExercisesPage> {
           ],
         ),
       ),
-
-      // 6. Barre de navigation en bas
-      bottomNavigationBar: BottomNavigationBar(
+      bottomNavigationBar: FormaBottomNav(
         currentIndex: 2,
-        selectedItemColor: plum,
-        onTap: (index) {
-          if (index == 0) {
-            openAppPage(context, '/home');
-          }
-          if (index == 1) {
-            openAppPage(context, '/routines');
-          }
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.calendar_today), label: "Today"),
-          BottomNavigationBarItem(icon: Icon(Icons.layers), label: "Routines"),
-          BottomNavigationBarItem(icon: Icon(Icons.fitness_center), label: "Exercises"),
-        ],
+        onTap: (index) => openMainTab(context, index, 2),
       ),
     );
   }

@@ -1,23 +1,279 @@
 import 'package:flutter/material.dart';
 
+import 'app_nav.dart';
 import 'build_a_routine.dart';
+import 'exercise_detail.dart';
 import 'exercise_images.dart';
-import 'fittrack_pages.dart';
-
-// ---------------------------------------------------------
-// Couleurs utilisees partout (on les ecrit une seule fois)
-// ---------------------------------------------------------
-const Color mainColor = Color(0xFF9B3D5E); // bordeaux
-const Color lightColor = Color(0xFFF6E7ED); // rose clair
+import 'forma_theme.dart';
 
 // Routines creees avec "Save routine".
 // La liste est en dehors de la page pour rester en memoire
 // quand on quitte Routines et qu'on y revient.
 List<RoutineData> savedRoutines = [];
 
-// ---------------------------------------------------------
-// PAGE PRINCIPALE (StatefulWidget car les onglets changent)
-// ---------------------------------------------------------
+// Routines de Discover marquées avec le coeur.
+List<RoutineData> likedRoutines = [];
+
+class RoutineLibrary extends ChangeNotifier {
+  bool isLiked(String title) {
+    for (final routine in likedRoutines) {
+      if (routine.title == title) return true;
+    }
+    return false;
+  }
+
+  void changed() => notifyListeners();
+
+  bool isCreated(RoutineData routine) {
+    for (final saved in savedRoutines) {
+      if (identical(saved, routine)) return true;
+    }
+    return false;
+  }
+
+  void refreshCreated(RoutineData routine) {
+    if (!isCreated(routine)) return;
+    routine.level =
+        '${routine.exercises.length} exercises · About ${routine.exercises.length * 9} min';
+    var equipment = '';
+    for (final exercise in routine.exercises) {
+      equipment = equipment.isEmpty
+          ? exercise.name
+          : '$equipment · ${exercise.name}';
+    }
+    routine.equipment = equipment.isEmpty ? 'No exercises' : equipment;
+  }
+
+  void removeExercise(RoutineData routine, Exercise exercise) {
+    routine.exercises.remove(exercise);
+    refreshCreated(routine);
+    changed();
+  }
+
+  void deleteCreated(RoutineData routine) {
+    savedRoutines.remove(routine);
+    changed();
+  }
+
+  void addCreated(RoutineData routine) {
+    savedRoutines.insert(0, routine);
+    changed();
+  }
+
+  void toggleLike(RoutineData source) {
+    for (var i = 0; i < likedRoutines.length; i++) {
+      if (likedRoutines[i].title == source.title) {
+        likedRoutines.removeAt(i);
+        changed();
+        return;
+      }
+    }
+    final copy = <Exercise>[];
+    for (final exercise in source.exercises) {
+      copy.add(
+        Exercise(
+          exercise.name,
+          exercise.sets,
+          exercise.reps,
+          exercise.rest,
+          exercise.weight,
+          false,
+        ),
+      );
+    }
+    likedRoutines.insert(
+      0,
+      RoutineData(
+        source.title,
+        source.level,
+        source.equipment,
+        source.description,
+        copy,
+      ),
+    );
+    changed();
+  }
+}
+
+final routineLibrary = RoutineLibrary();
+
+// Routines proposées sur la page Routines.
+final List<RoutineData> discoverRoutines = [
+  RoutineData(
+    'Full body foundations',
+    'Beginner · 40 min',
+    'Dumbbells · Bench',
+    'A balanced, beginner-friendly strength routine.',
+    [
+      Exercise('Goblet squat', '3', '10-12', '90s', '', false),
+      Exercise('Romanian deadlift', '3', '8-10', '90s', '', false),
+      Exercise('Shoulder press', '3', '8-10', '60s', '', false),
+      Exercise('Lat pulldown', '3', '10-12', '60s', '', false),
+    ],
+  ),
+  RoutineData(
+    'Lower body focus',
+    'Intermediate · 45 min',
+    'Dumbbells · Barbell · Bench',
+    'Build lower-body strength with targeted, compound lifts.',
+    [
+      Exercise('Hip thrust', '4', '10-12', '90s', '20', false),
+      Exercise('Romanian deadlift', '3', '8-10', '90s', '', false),
+      Exercise('Bulgarian split squat', '3', '8-10', '90s', '', false),
+      Exercise('Goblet squat', '3', '10-12', '90s', '', false),
+      Exercise('Calf raise', '3', '12-15', '60s', '', false),
+    ],
+  ),
+  RoutineData(
+    'Upper body strength',
+    'Intermediate · 40 min',
+    'Dumbbells · Cable machine',
+    'Build strength and definition in your upper body.',
+    [
+      Exercise('Lat pulldown', '4', '8-10', '90s', '', false),
+      Exercise('Shoulder press', '4', '6-8', '90s', '', false),
+    ],
+  ),
+];
+
+Future<String?> askNewRoutineName(BuildContext context) {
+  return showDialog<String>(
+    context: context,
+    builder: (context) => const RoutineNameDialog(confirmLabel: 'Create'),
+  );
+}
+
+Widget routineChoiceTile(BuildContext context, RoutineData routine) {
+  final forma = context.forma;
+  return ListTile(
+    title: Text(routine.title, style: TextStyle(color: forma.text)),
+    subtitle: Text(
+      '${routine.exercises.length} exercises',
+      style: TextStyle(color: forma.muted),
+    ),
+    onTap: () => Navigator.pop(context, routine),
+  );
+}
+
+Future<void> chooseRoutineForExercises(
+  BuildContext context,
+  List<String> names,
+) async {
+  if (names.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Select an exercise first')),
+    );
+    return;
+  }
+
+  final target = await showModalBottomSheet<RoutineData>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: context.forma.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
+    builder: (context) {
+      final forma = context.forma;
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                child: Text(
+                  'Add to a routine',
+                  style: TextStyle(
+                    color: forma.text,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (savedRoutines.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                  child: Text('My routines', style: TextStyle(color: forma.muted)),
+                ),
+              for (final routine in savedRoutines) routineChoiceTile(context, routine),
+              if (likedRoutines.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                  child: Text(
+                    'Saved routines',
+                    style: TextStyle(color: forma.muted),
+                  ),
+                ),
+              for (final routine in likedRoutines)
+                ListTile(
+                  leading: Icon(Icons.favorite, color: forma.primary, size: 18),
+                  title: Text(routine.title, style: TextStyle(color: forma.text)),
+                  subtitle: Text(
+                    '${routine.exercises.length} exercises',
+                    style: TextStyle(color: forma.muted),
+                  ),
+                  onTap: () => Navigator.pop(context, routine),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Text('Discover', style: TextStyle(color: forma.muted)),
+              ),
+              for (final routine in discoverRoutines)
+                routineChoiceTile(context, routine),
+              ListTile(
+                leading: Icon(Icons.add_rounded, color: forma.primary),
+                title: Text(
+                  'New routine',
+                  style: TextStyle(color: forma.text, fontWeight: FontWeight.w700),
+                ),
+                onTap: () async {
+                  final name = await askNewRoutineName(context);
+                  if (!context.mounted || name == null) return;
+                  final routine = RoutineData(
+                    name,
+                    '0 exercises · About 0 min',
+                    '',
+                    'Saved routine',
+                    [],
+                  );
+                  routineLibrary.addCreated(routine);
+                  Navigator.pop(context, routine);
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+  if (target == null || !context.mounted) return;
+
+  var added = 0;
+  for (final name in names) {
+    var already = false;
+    for (final exercise in target.exercises) {
+      if (exercise.name == name) already = true;
+    }
+    if (already) continue;
+    target.exercises.add(Exercise(name, '3', '10-12', '90s', '', false));
+    added++;
+  }
+  routineLibrary.refreshCreated(target);
+  routineLibrary.changed();
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        added == 0 ? 'Already in ${target.title}' : 'Added to ${target.title}',
+      ),
+    ),
+  );
+}
+
+// Page des routines proposées. Les routines enregistrées sont dans le profil.
 class RoutinesPage extends StatefulWidget {
   const RoutinesPage({super.key});
 
@@ -26,204 +282,170 @@ class RoutinesPage extends StatefulWidget {
 }
 
 class _RoutinesPageState extends State<RoutinesPage> {
-  int selectedTab = 1; // 0 = My routines, 1 = Discover
-  int selectedMenu = 1; // 0 = Today, 1 = Routines, 2 = Exercises
-
-  // Les routines proposees, chacune avec ses exercices
-  List<RoutineData> routines = [
-    RoutineData(
-      "Full body foundations",
-      "Beginner · 40 min",
-      "Dumbbells · Bench",
-      "A balanced, beginner-friendly strength routine.",
-      [
-        Exercise("Goblet squat", "3", "10-12", "90s", "", false),
-        Exercise("Romanian deadlift", "3", "8-10", "90s", "", false),
-        Exercise("Shoulder press", "3", "8-10", "60s", "", false),
-        Exercise("Lat pulldown", "3", "10-12", "60s", "", false),
-      ],
-    ),
-    RoutineData(
-      "Lower body focus",
-      "Intermediate · 45 min",
-      "Dumbbells · Barbell · Bench",
-      "Build lower-body strength with targeted, compound lifts.",
-      [
-        Exercise("Hip thrust", "4", "10-12", "90s", "20", false),
-        Exercise("Romanian deadlift", "3", "8-10", "90s", "", false),
-        Exercise("Bulgarian split squat", "3", "8-10", "90s", "", false),
-        Exercise("Goblet squat", "3", "10-12", "90s", "", false),
-        Exercise("Calf raise", "3", "12-15", "60s", "", false),
-      ],
-    ),
-    RoutineData(
-      "Upper body strength",
-      "Intermediate · 40 min",
-      "Dumbbells · Cable machine",
-      "Build strength and definition in your upper body.",
-      [
-        Exercise("Lat pulldown", "4", "8-10", "90s", "", false),
-        Exercise("Shoulder press", "4", "6-8", "90s", "", false),
-      ],
-    ),
-  ];
+  Future<void> openBuilder() async {
+    final result = await Navigator.push<RoutineData>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const BuildRoutinePage(),
+      ),
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    savedRoutines.insert(0, result);
+    routineLibrary.changed();
+    openAppPage(context, '/profile');
+  }
 
   @override
   Widget build(BuildContext context) {
+    final forma = context.forma;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: forma.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: const Text(
-          "Routines",
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.bold,
-            color: mainColor,
+        title: const Text('Routines'),
+        actions: [
+          const FormaThemeButton(),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconButton(
+              tooltip: 'Create a routine',
+              onPressed: openBuilder,
+              style: IconButton.styleFrom(
+                backgroundColor: forma.primary,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.add_rounded),
+            ),
           ),
-        ),
+        ],
       ),
       body: Column(
         children: [
-          // 1) Les deux onglets
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: lightColor,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(child: buildTab("My routines", 0)),
-                  Expanded(child: buildTab("Discover", 1)),
-                ],
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Discover',
+                style: TextStyle(
+                  color: forma.text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),
-
-          // 2) La liste (Expanded obligatoire dans une Column)
           Expanded(
-            child: selectedTab == 1
-                ? ListView.builder(
-                    itemCount: routines.length,
-                    itemBuilder: (context, index) {
-                      return RoutineCard(routine: routines[index]);
-                    },
-                  )
-                : savedRoutines.isEmpty
-                    ? const Center(child: Text("Aucune routine pour le moment"))
-                    : ListView.builder(
-                        itemCount: savedRoutines.length,
-                        itemBuilder: (context, index) {
-                          return RoutineCard(routine: savedRoutines[index]);
-                        },
-                      ),
+            child: ListView.builder(
+              padding: const EdgeInsets.only(bottom: 8),
+              itemCount: discoverRoutines.length,
+              itemBuilder: (context, index) {
+                return RoutineCard(
+                  routine: discoverRoutines[index],
+                  showFavorite: true,
+                  isFavorite: routineLibrary.isLiked(discoverRoutines[index].title),
+                  onFavorite: () {
+                    routineLibrary.toggleLike(discoverRoutines[index]);
+                    setState(() {});
+                  },
+                );
+              },
+            ),
           ),
-
-          // 3) Le bouton "Create a routine"
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: () async {
-                  final result = await Navigator.push<RoutineData>(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const BuildRoutinePage(),
-                    ),
-                  );
-                  if (result == null || !mounted) {
-                    return;
-                  }
-                  setState(() {
-                    savedRoutines.insert(0, result);
-                    selectedTab = 0;
-                  });
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: lightColor,
-                  foregroundColor: mainColor,
-                  elevation: 0,
-                ),
-                icon: const Icon(Icons.add),
-                label: const Text(
-                  "Create a routine",
-                  style: TextStyle(fontSize: 18),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Material(
+              color: forma.chip,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                onTap: openBuilder,
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_rounded, color: forma.primary),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Create a routine',
+                        style: TextStyle(
+                          color: forma.primary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ],
       ),
-
-      // 4) La barre de navigation en bas
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: selectedMenu,
-        selectedItemColor: mainColor,
-        unselectedItemColor: Colors.black87,
-        onTap: (index) {
-          if (index == 0) {
-            openAppPage(context, '/home');
-            return;
-          }
-          if (index == 2) {
-            openAppPage(context, '/exercises');
-            return;
-          }
-          setState(() {
-            selectedMenu = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.calendar_today),
-            label: "Today",
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.layers),
-            label: "Routines",
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.fitness_center),
-            label: "Exercises",
-          ),
-        ],
+      bottomNavigationBar: FormaBottomNav(
+        currentIndex: 1,
+        onTap: (index) => openMainTab(context, index, 1),
       ),
     );
   }
+}
 
-  // Un onglet : GestureDetector > Container > Text
-  Widget buildTab(String text, int number) {
-    bool isSelected = selectedTab == number;
+String? difficultyOf(String level) {
+  final head = level.split('·').first.trim();
+  const known = ['Beginner', 'Intermediate', 'Advanced'];
+  if (known.contains(head)) return head;
+  return null;
+}
 
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          selectedTab = number;
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? mainColor : lightColor,
-          borderRadius: BorderRadius.circular(10),
+Future<bool> confirmAction(
+  BuildContext context,
+  String title,
+  String message,
+) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      final forma = dialogContext.forma;
+      return AlertDialog(
+        backgroundColor: forma.surface,
+        title: Text(
+          title,
+          style: TextStyle(color: forma.text, fontWeight: FontWeight.w800),
         ),
-        child: Center(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-              color: isSelected ? Colors.white : Colors.black87,
-            ),
+        content: Text(message, style: TextStyle(color: forma.text)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
           ),
-        ),
-      ),
-    );
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      );
+    },
+  );
+  return result == true;
+}
+
+Future<void> confirmDeleteRoutine(
+  BuildContext context,
+  RoutineData routine, {
+  bool pop = false,
+}) async {
+  final ok = await confirmAction(
+    context,
+    'Delete routine',
+    'Delete ${routine.title}?',
+  );
+  if (!ok || !context.mounted) return;
+  routineLibrary.deleteCreated(routine);
+  if (pop && context.mounted) {
+    Navigator.pop(context);
   }
 }
 
@@ -232,87 +454,174 @@ class _RoutinesPageState extends State<RoutinesPage> {
 // ---------------------------------------------------------
 class RoutineCard extends StatelessWidget {
   final RoutineData routine;
+  final bool showFavorite;
+  final bool isFavorite;
+  final bool canDelete;
+  final VoidCallback? onFavorite;
 
-  const RoutineCard({super.key, required this.routine});
+  const RoutineCard({
+    super.key,
+    required this.routine,
+    this.showFavorite = false,
+    this.isFavorite = false,
+    this.canDelete = false,
+    this.onFavorite,
+  });
+
+  void openRoutine(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => RoutineDetailPage(routine: routine),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // A gauche : l'image (un Container avec une icone)
-          Container(
-            width: 100,
-            height: 120,
-            decoration: BoxDecoration(
-              color: lightColor,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.fitness_center, size: 40, color: mainColor),
-          ),
-          const SizedBox(width: 12),
+    final forma = context.forma;
+    final badge = difficultyOf(routine.level);
+    final imageName =
+        routine.exercises.isEmpty ? '' : routine.exercises.first.name;
 
-          // A droite : les textes + le bouton
-          Expanded(
-            child: Column(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => openRoutine(context),
+          borderRadius: BorderRadius.circular(18),
+          child: Ink(
+            padding: const EdgeInsets.all(12),
+            decoration: formaCard(context),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  routine.title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: imageName.isEmpty
+                      ? Container(
+                          width: 92,
+                          height: 104,
+                          color: forma.chip,
+                          child: Icon(Icons.fitness_center, color: forma.primary),
+                        )
+                      : Image.asset(
+                          imageForExercise(imageName),
+                          width: 92,
+                          height: 104,
+                          fit: BoxFit.cover,
+                        ),
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        routine.title,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: forma.text,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        routine.level,
+                        style: TextStyle(color: forma.muted, fontSize: 13),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
                         children: [
-                          Text(routine.level),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              const Icon(Icons.fitness_center, size: 14),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  routine.equipment,
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                              ),
-                            ],
+                          Icon(Icons.fitness_center, size: 14, color: forma.muted),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              routine.equipment,
+                              style: TextStyle(fontSize: 12, color: forma.muted),
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    OutlinedButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                RoutineDetailPage(routine: routine),
+                      if (badge != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
                           ),
-                        );
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: mainColor,
+                          decoration: BoxDecoration(
+                            color: forma.primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            badge,
+                            style: TextStyle(
+                              color: forma.primary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      Text(
+                        routine.description,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: forma.muted,
+                          height: 1.3,
+                        ),
                       ),
-                      child: const Text("Use routine"),
-                    ),
-                  ],
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          children: [
+                            TextButton(
+                              onPressed: () => openRoutine(context),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 0),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('Use routine'),
+                            ),
+                            const Spacer(),
+                            if (canDelete)
+                              IconButton(
+                                tooltip: 'Delete routine',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => confirmDeleteRoutine(context, routine),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: Color(0xFFE15A6A),
+                                ),
+                              ),
+                            if (showFavorite)
+                              IconButton(
+                                tooltip: isFavorite
+                                    ? 'Remove from saved'
+                                    : 'Save routine',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: onFavorite,
+                                icon: Icon(
+                                  isFavorite
+                                      ? Icons.favorite
+                                      : Icons.favorite_border,
+                                  color: forma.primary,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Text(routine.description, style: const TextStyle(fontSize: 13)),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -326,76 +635,126 @@ class RoutineDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final forma = context.forma;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: forma.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: mainColor,
         title: Text(
           routine.title,
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: mainColor,
-          ),
+          style: const TextStyle(fontSize: 20),
         ),
+        actions: [
+          if (routineLibrary.isCreated(routine))
+            IconButton(
+              tooltip: 'Delete routine',
+              onPressed: () => confirmDeleteRoutine(context, routine, pop: true),
+              icon: const Icon(Icons.delete_outline),
+            ),
+          const FormaThemeButton(),
+        ],
       ),
-      body: ListView(
+      body: ListenableBuilder(
+        listenable: routineLibrary,
+        builder: (context, _) {
+          return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          Text(routine.level, style: const TextStyle(fontSize: 16)),
+          Text(routine.level, style: TextStyle(fontSize: 15, color: forma.muted)),
           const SizedBox(height: 8),
-          Text(routine.description, style: const TextStyle(fontSize: 15)),
+          Text(
+            routine.description,
+            style: TextStyle(fontSize: 15, color: forma.text, height: 1.4),
+          ),
           const SizedBox(height: 20),
           Text(
-            "${routine.exercises.length} exercises",
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            '${routine.exercises.length} exercises',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: forma.text,
+            ),
           ),
           const SizedBox(height: 8),
-          for (var e in routine.exercises) buildExercise(e),
+          for (var e in routine.exercises)
+            buildExercise(
+              context,
+              e,
+              routineLibrary.isCreated(routine),
+            ),
         ],
+          );
+        },
       ),
     );
   }
 
-  Widget buildExercise(Exercise e) {
-    String details = "${e.sets} sets × ${e.reps} reps · Rest ${e.rest}";
-    if (e.weight != "") {
-      details = "$details · ${e.weight} kg";
+  Widget buildExercise(BuildContext context, Exercise e, bool canDelete) {
+    final forma = context.forma;
+    String details = '${e.sets} sets × ${e.reps} reps · Rest ${e.rest}';
+    if (e.weight != '') {
+      details = '$details · ${e.weight} kg';
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.asset(
-              imageForExercise(e.name),
-              width: 100,
-              height: 76,
-              fit: BoxFit.cover,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  e.name,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => openExercisePage(context, e.name),
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          padding: const EdgeInsets.all(10),
+          decoration: formaCard(context),
+          child: Row(
+            children: [
+              ExerciseImage(
+                name: e.name,
+                width: 84,
+                height: 68,
+                radius: 10,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      e.name,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: forma.text,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(details, style: TextStyle(color: forma.muted, fontSize: 13)),
+                  ],
+                ),
+              ),
+              if (canDelete)
+                IconButton(
+                  tooltip: 'Remove exercise',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    final ok = await confirmAction(
+                      context,
+                      'Remove exercise',
+                      'Remove ${e.name} from this routine?',
+                    );
+                    if (!ok) return;
+                    routineLibrary.removeExercise(routine, e);
+                  },
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: Color(0xFFE15A6A),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(details),
-              ],
-            ),
+            ],
           ),
-        ],
+        ),
       ),
+    ),
     );
   }
 }
