@@ -1,10 +1,21 @@
 import 'package:flutter/material.dart';
 
+import 'discover_page.dart';
 import 'exercise_images.dart';
 import 'fittrack_pages.dart';
+import 'profile_pages.dart';
 import 'routines.dart';
+import 'workout_pages.dart';
 
-void main() {
+import 'package:firebase_core/firebase_core.dart';
+
+import 'firebase_options.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   runApp(const MyApp());
 }
 
@@ -34,6 +45,10 @@ class MyApp extends StatelessWidget {
         '/home': (context) => const HomePage(),
         '/routines': (context) => const RoutinesPage(),
         '/exercises': (context) => const ExercisesPage(),
+        '/profile': (context) => const ProfilePage(),
+        '/history': (context) => const WorkoutHistoryPage(),
+        '/progress': (context) => const ProgressPage(),
+        '/discover': (context) => const DiscoverPage(),
       },
     );
   }
@@ -103,12 +118,27 @@ class _ExercisesPageState extends State<ExercisesPage> {
   }
 
   List<Exercise> exercises = [
-    Exercise("Hip thrust", "Glutes · Hamstrings", "Barbell · Dumbbells · Bench", true),
-    Exercise("Romanian deadlift", "Hamstrings · Glutes", "Dumbbells · Barbell", true),
+    Exercise(
+      "Hip thrust",
+      "Glutes · Hamstrings",
+      "Barbell · Dumbbells · Bench",
+      true,
+    ),
+    Exercise(
+      "Romanian deadlift",
+      "Hamstrings · Glutes",
+      "Dumbbells · Barbell",
+      true,
+    ),
     Exercise("Goblet squat", "Quads · Glutes", "Dumbbell · Kettlebell", false),
     Exercise("Lat pulldown", "Back · Biceps", "Cable machine", false),
     Exercise("Shoulder press", "Shoulders · Triceps", "Dumbbells", false),
-    Exercise("Bulgarian split squat", "Quads · Glutes", "Dumbbells · Bench", false),
+    Exercise(
+      "Bulgarian split squat",
+      "Quads · Glutes",
+      "Dumbbells · Bench",
+      false,
+    ),
     Exercise("Walking lunge", "Quads · Glutes", "Dumbbells", false),
     Exercise("Leg press", "Quads · Glutes", "Leg press", false),
     Exercise("Calf raise", "Calves", "Dumbbells", false),
@@ -203,10 +233,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
       },
       itemBuilder: (context) {
         return options.map((option) {
-          return PopupMenuItem<String>(
-            value: option,
-            child: Text(option),
-          );
+          return PopupMenuItem<String>(value: option, child: Text(option));
         }).toList();
       },
       child: FilterButton(label: label, active: selected != "All"),
@@ -215,7 +242,6 @@ class _ExercisesPageState extends State<ExercisesPage> {
 
   // Une ligne de la liste
   Widget buildItem(Exercise e) {
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
@@ -232,8 +258,6 @@ class _ExercisesPageState extends State<ExercisesPage> {
           ),
           const SizedBox(width: 12),
 
-          
-
           // Textes : prennent tout l'espace restant
           Expanded(
             child: Column(
@@ -241,7 +265,10 @@ class _ExercisesPageState extends State<ExercisesPage> {
               children: [
                 Text(
                   e.name,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(e.muscles),
@@ -340,14 +367,11 @@ class _ExercisesPageState extends State<ExercisesPage> {
                     muscleFilter = value;
                   }),
                   const SizedBox(width: 12),
-                  buildFilter(
-                    "Equipment",
-                    equipmentFilter,
-                    choices(false),
-                    (value) {
-                      equipmentFilter = value;
-                    },
-                  ),
+                  buildFilter("Equipment", equipmentFilter, choices(false), (
+                    value,
+                  ) {
+                    equipmentFilter = value;
+                  }),
                 ],
               ),
             ),
@@ -407,9 +431,15 @@ class _ExercisesPageState extends State<ExercisesPage> {
           }
         },
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.calendar_today), label: "Today"),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.calendar_today),
+            label: "Today",
+          ),
           BottomNavigationBarItem(icon: Icon(Icons.layers), label: "Routines"),
-          BottomNavigationBarItem(icon: Icon(Icons.fitness_center), label: "Exercises"),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.fitness_center),
+            label: "Exercises",
+          ),
         ],
       ),
     );

@@ -1,19 +1,18 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'build_a_routine.dart';
 import 'exercise_images.dart';
 import 'fittrack_pages.dart';
+import 'models/routine.dart';
+import 'services/fitness_store.dart';
+import 'workout_pages.dart';
 
 // ---------------------------------------------------------
 // Couleurs utilisees partout (on les ecrit une seule fois)
 // ---------------------------------------------------------
 const Color mainColor = Color(0xFF9B3D5E); // bordeaux
 const Color lightColor = Color(0xFFF6E7ED); // rose clair
-
-// Routines creees avec "Save routine".
-// La liste est en dehors de la page pour rester en memoire
-// quand on quitte Routines et qu'on y revient.
-List<RoutineData> savedRoutines = [];
 
 // ---------------------------------------------------------
 // PAGE PRINCIPALE (StatefulWidget car les onglets changent)
@@ -28,6 +27,7 @@ class RoutinesPage extends StatefulWidget {
 class _RoutinesPageState extends State<RoutinesPage> {
   int selectedTab = 1; // 0 = My routines, 1 = Discover
   int selectedMenu = 1; // 0 = Today, 1 = Routines, 2 = Exercises
+  late Future<List<RoutineData>> savedRoutinesFuture;
 
   // Les routines proposees, chacune avec ses exercices
   List<RoutineData> routines = [
@@ -37,10 +37,10 @@ class _RoutinesPageState extends State<RoutinesPage> {
       "Dumbbells · Bench",
       "A balanced, beginner-friendly strength routine.",
       [
-        Exercise("Goblet squat", "3", "10-12", "90s", "", false),
-        Exercise("Romanian deadlift", "3", "8-10", "90s", "", false),
-        Exercise("Shoulder press", "3", "8-10", "60s", "", false),
-        Exercise("Lat pulldown", "3", "10-12", "60s", "", false),
+        RoutineExercise("Goblet squat", "3", "10-12", "90s", "", false),
+        RoutineExercise("Romanian deadlift", "3", "8-10", "90s", "", false),
+        RoutineExercise("Shoulder press", "3", "8-10", "60s", "", false),
+        RoutineExercise("Lat pulldown", "3", "10-12", "60s", "", false),
       ],
     ),
     RoutineData(
@@ -49,11 +49,11 @@ class _RoutinesPageState extends State<RoutinesPage> {
       "Dumbbells · Barbell · Bench",
       "Build lower-body strength with targeted, compound lifts.",
       [
-        Exercise("Hip thrust", "4", "10-12", "90s", "20", false),
-        Exercise("Romanian deadlift", "3", "8-10", "90s", "", false),
-        Exercise("Bulgarian split squat", "3", "8-10", "90s", "", false),
-        Exercise("Goblet squat", "3", "10-12", "90s", "", false),
-        Exercise("Calf raise", "3", "12-15", "60s", "", false),
+        RoutineExercise("Hip thrust", "4", "10-12", "90s", "20", false),
+        RoutineExercise("Romanian deadlift", "3", "8-10", "90s", "", false),
+        RoutineExercise("Bulgarian split squat", "3", "8-10", "90s", "", false),
+        RoutineExercise("Goblet squat", "3", "10-12", "90s", "", false),
+        RoutineExercise("Calf raise", "3", "12-15", "60s", "", false),
       ],
     ),
     RoutineData(
@@ -62,11 +62,150 @@ class _RoutinesPageState extends State<RoutinesPage> {
       "Dumbbells · Cable machine",
       "Build strength and definition in your upper body.",
       [
-        Exercise("Lat pulldown", "4", "8-10", "90s", "", false),
-        Exercise("Shoulder press", "4", "6-8", "90s", "", false),
+        RoutineExercise("Lat pulldown", "4", "8-10", "90s", "", false),
+        RoutineExercise("Shoulder press", "4", "6-8", "90s", "", false),
       ],
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    savedRoutinesFuture = FitnessStore.instance.loadRoutines();
+  }
+
+  Future<void> _openRoutineEditor({RoutineData? routine}) async {
+    final result = await Navigator.push<RoutineData>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => BuildRoutinePage(routine: routine),
+      ),
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+
+    try {
+      if (routine == null) {
+        await FitnessStore.instance.createRoutine(result);
+      } else {
+        await FitnessStore.instance.updateRoutine(result);
+      }
+    } on FirebaseException catch (error) {
+      if (mounted) {
+        _showError(error);
+      }
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      savedRoutinesFuture = FitnessStore.instance.loadRoutines();
+      selectedTab = 0;
+    });
+  }
+
+  Future<void> _confirmDeleteRoutine(RoutineData routine) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete routine?'),
+        content: Text('Delete "${routine.title}" from My routines?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (shouldDelete != true || !mounted) {
+      return;
+    }
+
+    try {
+      await FitnessStore.instance.deleteRoutine(routine.id);
+    } on FirebaseException catch (error) {
+      if (mounted) {
+        _showError(error);
+      }
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      savedRoutinesFuture = FitnessStore.instance.loadRoutines();
+    });
+  }
+
+  Widget _buildSavedRoutines() {
+    return FutureBuilder<List<RoutineData>>(
+      future: savedRoutinesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Could not load routines.'),
+                  const SizedBox(height: 8),
+                  Text(
+                    snapshot.error.toString(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.black54),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        savedRoutinesFuture = FitnessStore.instance
+                            .loadRoutines();
+                      });
+                    },
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final savedRoutines = snapshot.data ?? const <RoutineData>[];
+        if (savedRoutines.isEmpty) {
+          return const Center(child: Text("Aucune routine pour le moment"));
+        }
+        return ListView.builder(
+          itemCount: savedRoutines.length,
+          itemBuilder: (context, index) {
+            final routine = savedRoutines[index];
+            return RoutineCard(
+              routine: routine,
+              isSaved: true,
+              onEdit: () => _openRoutineEditor(routine: routine),
+              onDelete: () => _confirmDeleteRoutine(routine),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showError(FirebaseException error) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error.message ?? 'Could not save this routine.')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,14 +251,7 @@ class _RoutinesPageState extends State<RoutinesPage> {
                       return RoutineCard(routine: routines[index]);
                     },
                   )
-                : savedRoutines.isEmpty
-                    ? const Center(child: Text("Aucune routine pour le moment"))
-                    : ListView.builder(
-                        itemCount: savedRoutines.length,
-                        itemBuilder: (context, index) {
-                          return RoutineCard(routine: savedRoutines[index]);
-                        },
-                      ),
+                : _buildSavedRoutines(),
           ),
 
           // 3) Le bouton "Create a routine"
@@ -129,21 +261,7 @@ class _RoutinesPageState extends State<RoutinesPage> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton.icon(
-                onPressed: () async {
-                  final result = await Navigator.push<RoutineData>(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const BuildRoutinePage(),
-                    ),
-                  );
-                  if (result == null || !mounted) {
-                    return;
-                  }
-                  setState(() {
-                    savedRoutines.insert(0, result);
-                    selectedTab = 0;
-                  });
-                },
+                onPressed: () => _openRoutineEditor(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: lightColor,
                   foregroundColor: mainColor,
@@ -183,10 +301,7 @@ class _RoutinesPageState extends State<RoutinesPage> {
             icon: Icon(Icons.calendar_today),
             label: "Today",
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.layers),
-            label: "Routines",
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.layers), label: "Routines"),
           BottomNavigationBarItem(
             icon: Icon(Icons.fitness_center),
             label: "Exercises",
@@ -232,8 +347,17 @@ class _RoutinesPageState extends State<RoutinesPage> {
 // ---------------------------------------------------------
 class RoutineCard extends StatelessWidget {
   final RoutineData routine;
+  final bool isSaved;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
-  const RoutineCard({super.key, required this.routine});
+  const RoutineCard({
+    super.key,
+    required this.routine,
+    this.isSaved = false,
+    this.onEdit,
+    this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -309,6 +433,24 @@ class RoutineCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(routine.description, style: const TextStyle(fontSize: 13)),
+                if (isSaved)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton.icon(
+                        onPressed: onEdit,
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Edit'),
+                        style: TextButton.styleFrom(foregroundColor: mainColor),
+                      ),
+                      TextButton.icon(
+                        onPressed: onDelete,
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: const Text('Delete'),
+                        style: TextButton.styleFrom(foregroundColor: mainColor),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -353,12 +495,32 @@ class RoutineDetailPage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           for (var e in routine.exercises) buildExercise(e),
+          const SizedBox(height: 20),
+          SizedBox(
+            height: 52,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (context) => WorkoutSessionPage(routine: routine),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: mainColor,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Start Workout'),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget buildExercise(Exercise e) {
+  Widget buildExercise(RoutineExercise e) {
     String details = "${e.sets} sets × ${e.reps} reps · Rest ${e.rest}";
     if (e.weight != "") {
       details = "$details · ${e.weight} kg";

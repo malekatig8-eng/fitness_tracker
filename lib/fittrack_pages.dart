@@ -1,4 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import 'models/workout.dart';
+import 'profile_pages.dart';
+import 'services/firebase_auth_service.dart';
+import 'services/fitness_store.dart';
 
 const Color plum = Color(0xFF7B2150);
 const Color rose = Color(0xFFB34A74);
@@ -13,6 +19,50 @@ void openAppPage(BuildContext context, String routeName) {
     context,
     routeName,
     (route) => route.isFirst,
+  );
+}
+
+void openAfterAuthentication(BuildContext context) {
+  final Widget destination = FitnessStore.instance.needsProfileSetup
+      ? const ProfileSetupPage()
+      : const HomePage();
+  Navigator.pushAndRemoveUntil(
+    context,
+    MaterialPageRoute<void>(builder: (context) => destination),
+    (route) => false,
+  );
+}
+
+bool _looksLikeEmail(String value) {
+  final email = value.trim();
+  final at = email.indexOf('@');
+  return at > 0 && at < email.length - 1 && email.lastIndexOf('.') > at + 1;
+}
+
+String _firebaseAuthMessage(FirebaseAuthException error) {
+  switch (error.code) {
+    case 'email-already-in-use':
+      return 'An account already exists for this email.';
+    case 'invalid-email':
+      return 'Enter a valid email address.';
+    case 'weak-password':
+      return 'Choose a stronger password.';
+    case 'wrong-password':
+    case 'user-not-found':
+    case 'invalid-credential':
+      return 'The email or password is incorrect.';
+    case 'network-request-failed':
+      return 'Check your internet connection and try again.';
+    default:
+      return error.message ?? 'Authentication failed. Please try again.';
+  }
+}
+
+void _showFirebaseError(BuildContext context, FirebaseException error) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(error.message ?? 'A Firebase request failed. Try again.'),
+    ),
   );
 }
 
@@ -76,10 +126,7 @@ class WelcomePage extends StatelessWidget {
               const Text(
                 "Your personal fitness companion",
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF8A6A78),
-                  fontSize: 15,
-                ),
+                style: TextStyle(color: Color(0xFF8A6A78), fontSize: 15),
               ),
 
               const SizedBox(height: 50),
@@ -106,10 +153,7 @@ class WelcomePage extends StatelessWidget {
                   ),
                   child: const Text(
                     "Get Started",
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
@@ -131,19 +175,14 @@ class WelcomePage extends StatelessWidget {
                   },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: plum,
-                    side: const BorderSide(
-                      color: plum,
-                    ),
+                    side: const BorderSide(color: plum),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                   child: const Text(
                     "Log In",
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
@@ -171,6 +210,59 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController passwordController = TextEditingController();
 
   bool obscurePassword = true;
+  bool isLoading = false;
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _login() async {
+    if (isLoading) {
+      return;
+    }
+    final email = emailController.text.trim();
+    if (!_looksLikeEmail(email) || passwordController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a valid email and password.')),
+      );
+      return;
+    }
+    setState(() => isLoading = true);
+    try {
+      final user = await FirebaseAuthService.instance.signIn(
+        email: email,
+        password: passwordController.text,
+      );
+      await FitnessStore.instance.connectFirebaseUser(user);
+      if (mounted) {
+        openAfterAuthentication(context);
+      }
+    } on FirebaseAuthException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_firebaseAuthMessage(error))));
+      }
+    } on FirebaseException catch (error) {
+      if (mounted) {
+        _showFirebaseError(context, error);
+      }
+    } on FormatException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Saved account data is invalid: ${error.message}'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -198,11 +290,7 @@ class _LoginPageState extends State<LoginPage> {
                     );
                   }
                 },
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: plum,
-                  size: 28,
-                ),
+                icon: const Icon(Icons.arrow_back, color: plum, size: 28),
               ),
 
               const SizedBox(height: 25),
@@ -230,8 +318,8 @@ class _LoginPageState extends State<LoginPage> {
                 child: Text(
                   "Welcome Back!",
                   style: TextStyle(
-                  color: plum,
-                  fontSize: 30,
+                    color: plum,
+                    fontSize: 30,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -243,10 +331,7 @@ class _LoginPageState extends State<LoginPage> {
                 child: Text(
                   "Login to continue your fitness journey",
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Color(0xFF8A6A78),
-                    fontSize: 15,
-                  ),
+                  style: TextStyle(color: Color(0xFF8A6A78), fontSize: 15),
                 ),
               ),
 
@@ -306,9 +391,7 @@ class _LoginPageState extends State<LoginPage> {
                       });
                     },
                     icon: Icon(
-                      obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
+                      obscurePassword ? Icons.visibility_off : Icons.visibility,
                     ),
                   ),
                   filled: true,
@@ -331,9 +414,7 @@ class _LoginPageState extends State<LoginPage> {
                   },
                   child: const Text(
                     "Forgot Password?",
-                    style: TextStyle(
-                      color: rose,
-                    ),
+                    style: TextStyle(color: rose),
                   ),
                 ),
               ),
@@ -345,14 +426,7 @@ class _LoginPageState extends State<LoginPage> {
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const HomePage(),
-                      ),
-                    );
-                  },
+                  onPressed: isLoading ? null : _login,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: plum,
                     foregroundColor: Colors.white,
@@ -360,13 +434,15 @@ class _LoginPageState extends State<LoginPage> {
                       borderRadius: BorderRadius.circular(15),
                     ),
                   ),
-                  child: const Text(
-                    "Login",
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  child: isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text(
+                          "Login",
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
 
@@ -423,6 +499,69 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
 
   bool obscurePassword = true;
   bool obscureConfirmPassword = true;
+  bool isLoading = false;
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _createAccount() async {
+    if (isLoading) {
+      return;
+    }
+    final name = nameController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    if (name.isEmpty ||
+        !_looksLikeEmail(email) ||
+        password.isEmpty ||
+        password != confirmPasswordController.text) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Complete all fields and make sure passwords match.'),
+        ),
+      );
+      return;
+    }
+    setState(() => isLoading = true);
+    try {
+      final user = await FirebaseAuthService.instance.signUp(
+        email: email,
+        password: password,
+        displayName: name,
+      );
+      await FitnessStore.instance.connectFirebaseUser(user, displayName: name);
+      if (mounted) {
+        openAfterAuthentication(context);
+      }
+    } on FirebaseAuthException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_firebaseAuthMessage(error))));
+      }
+    } on FirebaseException catch (error) {
+      if (mounted) {
+        _showFirebaseError(context, error);
+      }
+    } on FormatException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Saved account data is invalid: ${error.message}'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -441,11 +580,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                 onPressed: () {
                   Navigator.pop(context);
                 },
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: plum,
-                  size: 28,
-                ),
+                icon: const Icon(Icons.arrow_back, color: plum, size: 28),
               ),
 
               const SizedBox(height: 15),
@@ -473,8 +608,8 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                 child: Text(
                   "Create Account",
                   style: TextStyle(
-                  color: plum,
-                  fontSize: 30,
+                    color: plum,
+                    fontSize: 30,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -486,10 +621,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                 child: Text(
                   "Start your fitness journey today",
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Color(0xFF8A6A78),
-                    fontSize: 15,
-                  ),
+                  style: TextStyle(color: Color(0xFF8A6A78), fontSize: 15),
                 ),
               ),
 
@@ -577,9 +709,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                       });
                     },
                     icon: Icon(
-                      obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
+                      obscurePassword ? Icons.visibility_off : Icons.visibility,
                     ),
                   ),
                   filled: true,
@@ -614,8 +744,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                   suffixIcon: IconButton(
                     onPressed: () {
                       setState(() {
-                        obscureConfirmPassword =
-                            !obscureConfirmPassword;
+                        obscureConfirmPassword = !obscureConfirmPassword;
                       });
                     },
                     icon: Icon(
@@ -640,9 +769,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton(
-                  onPressed: () {
-                    print("Create Account clicked");
-                  },
+                  onPressed: isLoading ? null : _createAccount,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: plum,
                     foregroundColor: Colors.white,
@@ -650,13 +777,15 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                       borderRadius: BorderRadius.circular(15),
                     ),
                   ),
-                  child: const Text(
-                    "Create Account",
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  child: isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text(
+                          "Create Account",
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
 
@@ -670,10 +799,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                   },
                   child: const Text(
                     "Already have an account? Login",
-                    style: TextStyle(
-                      color: rose,
-                      fontSize: 15,
-                    ),
+                    style: TextStyle(color: rose, fontSize: 15),
                   ),
                 ),
               ),
@@ -691,8 +817,31 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
 // HOME PAGE
 // ============================================================
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  @override
+  void initState() {
+    super.initState();
+    FitnessStore.instance.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    FitnessStore.instance.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -707,28 +856,44 @@ class HomePage extends StatelessWidget {
         elevation: 0,
         title: const Text(
           "FitTrack",
-          style: TextStyle(
-            color: plum,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: plum, fontWeight: FontWeight.bold),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Profile',
+            onPressed: () => openAppPage(context, '/profile'),
+            icon: const Icon(Icons.person_outline),
+          ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
+              try {
+                await FirebaseAuthService.instance.signOut();
+                FitnessStore.instance.signOut();
+              } on FirebaseAuthException catch (error) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(_firebaseAuthMessage(error))),
+                  );
+                }
+                return;
+              } on FirebaseException catch (error) {
+                if (context.mounted) {
+                  _showFirebaseError(context, error);
+                }
+                return;
+              }
+              if (!context.mounted) {
+                return;
+              }
               Navigator.pushAndRemoveUntil(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const LoginPage(),
-                ),
+                MaterialPageRoute(builder: (context) => const LoginPage()),
                 (route) => false,
               );
             },
             child: const Text(
               "Log out",
-              style: TextStyle(
-                color: plum,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(color: plum, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -740,8 +905,8 @@ class HomePage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Greeting
-            const Text(
-              "Good morning, Malek 👋",
+            Text(
+              "Good morning, ${FitnessStore.instance.currentUser?.displayName ?? 'there'} 👋",
               style: TextStyle(
                 color: plum,
                 fontSize: 25,
@@ -753,10 +918,7 @@ class HomePage extends StatelessWidget {
 
             const Text(
               "Ready for your next workout?",
-              style: TextStyle(
-                color: Colors.grey,
-                fontSize: 15,
-              ),
+              style: TextStyle(color: Colors.grey, fontSize: 15),
             ),
 
             const SizedBox(height: 25),
@@ -783,31 +945,29 @@ class HomePage extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      Icon(
-                        Icons.directions_run,
-                        color: Colors.white,
-                        size: 30,
-                      ),
+                      Icon(Icons.directions_run, color: Colors.white, size: 30),
                     ],
                   ),
 
                   const SizedBox(height: 20),
 
-                  const Row(
-                    mainAxisAlignment:
-                        MainAxisAlignment.spaceBetween,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       _StatItem(
-                        value: "0",
-                        label: "Calories",
+                        value:
+                            '${FitnessStore.instance.currentUserWorkouts.length}',
+                        label: "Workouts",
                       ),
                       _StatItem(
-                        value: "0",
+                        value:
+                            '${FitnessStore.instance.currentUserWorkoutMinutes}',
                         label: "Minutes",
                       ),
                       _StatItem(
-                        value: "0",
-                        label: "Steps",
+                        value:
+                            '${FitnessStore.instance.currentUserRoutines.length}',
+                        label: "My routines",
                       ),
                     ],
                   ),
@@ -816,6 +976,14 @@ class HomePage extends StatelessWidget {
             ),
 
             const SizedBox(height: 25),
+
+            _RecentWorkoutSummary(
+              workout: FitnessStore.instance.currentUserWorkouts.isEmpty
+                  ? null
+                  : FitnessStore.instance.currentUserWorkouts.first,
+            ),
+
+            const SizedBox(height: 20),
 
             // Quick actions
             const Text(
@@ -833,11 +1001,9 @@ class HomePage extends StatelessWidget {
               children: [
                 Expanded(
                   child: _ActionCard(
-                    icon: Icons.add_circle_outline,
-                    title: "Add Activity",
-                    onTap: () {
-                      print("Add Activity");
-                    },
+                    icon: Icons.explore_outlined,
+                    title: "Discover",
+                    onTap: () => openAppPage(context, '/discover'),
                   ),
                 ),
 
@@ -847,9 +1013,7 @@ class HomePage extends StatelessWidget {
                   child: _ActionCard(
                     icon: Icons.history,
                     title: "History",
-                    onTap: () {
-                      print("History");
-                    },
+                    onTap: () => openAppPage(context, '/history'),
                   ),
                 ),
               ],
@@ -862,10 +1026,8 @@ class HomePage extends StatelessWidget {
                 Expanded(
                   child: _ActionCard(
                     icon: Icons.flag_outlined,
-                    title: "Goals",
-                    onTap: () {
-                      print("Goals");
-                    },
+                    title: "Progress",
+                    onTap: () => openAppPage(context, '/progress'),
                   ),
                 ),
 
@@ -875,9 +1037,7 @@ class HomePage extends StatelessWidget {
                   child: _ActionCard(
                     icon: Icons.person_outline,
                     title: "Profile",
-                    onTap: () {
-                      print("Profile");
-                    },
+                    onTap: () => openAppPage(context, '/profile'),
                   ),
                 ),
               ],
@@ -895,11 +1055,7 @@ class HomePage extends StatelessWidget {
               ),
               child: const Row(
                 children: [
-                  Icon(
-                    Icons.emoji_events_outlined,
-                    color: plum,
-                    size: 40,
-                  ),
+                  Icon(Icons.emoji_events_outlined, color: plum, size: 40),
 
                   SizedBox(width: 15),
 
@@ -937,10 +1093,7 @@ class HomePage extends StatelessWidget {
             icon: Icon(Icons.calendar_today),
             label: "Today",
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.layers),
-            label: "Routines",
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.layers), label: "Routines"),
           BottomNavigationBarItem(
             icon: Icon(Icons.fitness_center),
             label: "Exercises",
@@ -959,10 +1112,7 @@ class _StatItem extends StatelessWidget {
   final String value;
   final String label;
 
-  const _StatItem({
-    required this.value,
-    required this.label,
-  });
+  const _StatItem({required this.value, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -979,14 +1129,54 @@ class _StatItem extends StatelessWidget {
 
         const SizedBox(height: 5),
 
-        Text(
-          label,
-          style: const TextStyle(
-            color: mediumPink,
-            fontSize: 13,
-          ),
-        ),
+        Text(label, style: const TextStyle(color: mediumPink, fontSize: 13)),
       ],
+    );
+  }
+}
+
+class _RecentWorkoutSummary extends StatelessWidget {
+  final Workout? workout;
+
+  const _RecentWorkoutSummary({required this.workout});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: lightPink,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.history, color: plum, size: 28),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Recent workout',
+                  style: TextStyle(color: plum, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  workout == null
+                      ? 'No completed workouts yet'
+                      : '${workout!.routineName} · ${workout!.durationSeconds ~/ 60} min',
+                ),
+              ],
+            ),
+          ),
+          if (workout != null)
+            IconButton(
+              tooltip: 'Workout history',
+              onPressed: () => openAppPage(context, '/history'),
+              icon: const Icon(Icons.chevron_right, color: plum),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1027,21 +1217,14 @@ class _ActionCard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              color: plum,
-              size: 32,
-            ),
+            Icon(icon, color: plum, size: 32),
 
             const SizedBox(height: 10),
 
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: plum,
-                fontWeight: FontWeight.w600,
-              ),
+              style: const TextStyle(color: plum, fontWeight: FontWeight.w600),
             ),
           ],
         ),

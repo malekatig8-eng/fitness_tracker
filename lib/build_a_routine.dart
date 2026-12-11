@@ -1,38 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'exercise_images.dart';
-
-// Une classe simple (cours Chapitre 1, §4.9)
-class Exercise {
-  String name;
-  String sets;
-  String reps;
-  String rest;
-  String weight;
-  bool expanded; // true = la zone de détails est ouverte
-
-  Exercise(this.name, this.sets, this.reps, this.rest, this.weight, this.expanded);
-}
-
-// Une routine complete, avec la liste de ses exercices
-class RoutineData {
-  String title;
-  String level;
-  String equipment;
-  String description;
-  List<Exercise> exercises;
-
-  RoutineData(
-    this.title,
-    this.level,
-    this.equipment,
-    this.description,
-    this.exercises,
-  );
-}
+import 'models/routine.dart';
+import 'services/fitness_store.dart';
 
 class BuildRoutinePage extends StatefulWidget {
-  const BuildRoutinePage({super.key});
+  final RoutineData? routine;
+
+  const BuildRoutinePage({super.key, this.routine});
 
   @override
   State<BuildRoutinePage> createState() => _BuildRoutinePageState();
@@ -45,9 +20,53 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
   final Color lightPink = const Color(0xFFF7ECF1);
   final Color mediumPink = const Color(0xFFF3DCE6);
 
-  // Champ "Routine name" (cours §2.6)
-  final TextEditingController nameController =
-      TextEditingController(text: "My lower body day");
+  late final TextEditingController nameController;
+  late final List<RoutineExercise> exercises;
+  late final List<RoutineExercise> extras;
+
+  @override
+  void initState() {
+    super.initState();
+    final routine = widget.routine;
+    nameController = TextEditingController(
+      text: routine?.title ?? 'My lower body day',
+    );
+    exercises = routine == null
+        ? [
+            RoutineExercise("Hip thrust", "3", "10-12", "90s", "20", true),
+            RoutineExercise("Romanian deadlift", "3", "8-10", "90s", "", false),
+            RoutineExercise("Goblet squat", "3", "10-12", "90s", "", false),
+            RoutineExercise(
+              "Bulgarian split squat",
+              "3",
+              "8-10",
+              "90s",
+              "",
+              false,
+            ),
+          ]
+        : routine.exercises
+              .map(
+                (exercise) => RoutineExercise(
+                  exercise.name,
+                  exercise.sets,
+                  exercise.reps,
+                  exercise.rest,
+                  exercise.weight,
+                  exercise.expanded,
+                ),
+              )
+              .toList();
+    final existingExerciseNames = exercises.map((exercise) => exercise.name);
+    extras =
+        [
+              RoutineExercise("Calf raise", "3", "12-15", "60s", "", false),
+              RoutineExercise("Leg press", "3", "10-12", "90s", "", false),
+              RoutineExercise("Walking lunge", "3", "8-10", "90s", "", false),
+            ]
+            .where((exercise) => !existingExerciseNames.contains(exercise.name))
+            .toList();
+  }
 
   @override
   void dispose() {
@@ -60,26 +79,9 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
   List<String> repsOptions = ["6-8", "8-10", "10-12", "12-15"];
   List<String> restOptions = ["30s", "60s", "90s", "120s"];
 
-  // Les exercices de la routine
-  List<Exercise> exercises = [
-    Exercise("Hip thrust", "3", "10-12", "90s", "20", true),
-    Exercise("Romanian deadlift", "3", "8-10", "90s", "", false),
-    Exercise("Goblet squat", "3", "10-12", "90s", "", false),
-    Exercise("Bulgarian split squat", "3", "8-10", "90s", "", false),
-  ];
-
-  // Exercices qu'on pourra ajouter avec le bouton "Add exercises"
-  List<Exercise> extras = [
-    Exercise("Calf raise", "3", "12-15", "60s", "", false),
-    Exercise("Leg press", "3", "10-12", "90s", "", false),
-    Exercise("Walking lunge", "3", "8-10", "90s", "", false),
-  ];
-
   // Afficher un message en bas de l'écran (cours §3.5)
   void showMessage(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text)),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   // Ouvrir / fermer les détails d'un exercice
@@ -125,7 +127,7 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
   }
 
   // Zone de détails (Sets, Rep range, Weight, Rest)
-  Widget buildDetails(Exercise e) {
+  Widget buildDetails(RoutineExercise e) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -157,7 +159,10 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Rep range", style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text(
+                "Rep range",
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 4),
               buildDropdown(repsOptions, e.reps, (value) {
                 setState(() {
@@ -171,8 +176,10 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Weight (optional)",
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text(
+                "Weight (optional)",
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 4),
               Row(
                 children: [
@@ -219,7 +226,7 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
 
   // Une ligne de la liste (+ ses détails si elle est ouverte)
   Widget buildItem(int index) {
-    Exercise e = exercises[index];
+    RoutineExercise e = exercises[index];
 
     return Column(
       children: [
@@ -304,7 +311,9 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
                   Expanded(
                     child: Center(
                       child: Text(
-                        "Build a routine",
+                        widget.routine == null
+                            ? "Build a routine"
+                            : "Edit routine",
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -413,22 +422,31 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
                       name = "My routine";
                     }
 
-                    String equipment = "";
-                    for (var e in exercises) {
-                      if (equipment.isEmpty) {
-                        equipment = e.name;
-                      } else {
-                        equipment = "$equipment · ${e.name}";
+                    String equipment = widget.routine?.equipment ?? "";
+                    if (widget.routine == null) {
+                      for (var e in exercises) {
+                        if (equipment.isEmpty) {
+                          equipment = e.name;
+                        } else {
+                          equipment = "$equipment · ${e.name}";
+                        }
                       }
                     }
                     if (equipment.isEmpty) {
                       equipment = "No exercises";
                     }
 
-                    List<Exercise> copy = [];
+                    List<RoutineExercise> copy = [];
                     for (var e in exercises) {
                       copy.add(
-                        Exercise(e.name, e.sets, e.reps, e.rest, e.weight, false),
+                        RoutineExercise(
+                          e.name,
+                          e.sets,
+                          e.reps,
+                          e.rest,
+                          e.weight,
+                          false,
+                        ),
                       );
                     }
 
@@ -436,10 +454,14 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
                       context,
                       RoutineData(
                         name,
-                        "${exercises.length} exercises · About ${exercises.length * 9} min",
+                        widget.routine?.level ??
+                            "${exercises.length} exercises · About ${exercises.length * 9} min",
                         equipment,
-                        "Saved routine",
+                        widget.routine?.description ?? "Saved routine",
                         copy,
+                        id:
+                            widget.routine?.id ??
+                            FitnessStore.instance.createId('routine'),
                       ),
                     );
                   },
@@ -451,8 +473,8 @@ class _BuildRoutinePageState extends State<BuildRoutinePage> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  child: const Text(
-                    "Save routine",
+                  child: Text(
+                    widget.routine == null ? "Save routine" : "Save changes",
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                 ),
